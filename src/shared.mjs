@@ -52,3 +52,15 @@ export const isOwner = (meta, event) => {
   const real = Buffer.from(meta.ownerToken);
   return given.length === real.length && timingSafeEqual(given, real);
 };
+
+// CloudWatch Embedded Metric Format: one JSON log line becomes a custom metric (no API call).
+// process.stdout.write, not console.log, so Lambda doesn't prefix the line and break the JSON.
+export const metric = (name, value = 1, unit = "Count") =>
+  process.stdout.write(JSON.stringify({
+    _aws: {
+      Timestamp: Date.now(),
+      CloudWatchMetrics: [{ Namespace: "VirtualLine", Dimensions: [["Service"]], Metrics: [{ Name: name, Unit: unit }] }],
+    },
+    Service: "virtual-line",
+    [name]: value,
+  }) + "\n");

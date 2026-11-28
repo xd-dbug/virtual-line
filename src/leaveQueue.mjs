@@ -1,5 +1,5 @@
 import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, json, parseBody, ticketKey } from "./shared.mjs";
+import { ddb, TABLE, json, parseBody, ticketKey, metric } from "./shared.mjs";
 
 export const handler = async (event) => {
   const { id } = event.pathParameters;
@@ -27,5 +27,6 @@ export const handler = async (event) => {
     return json(403, { error: "Not your ticket, or it is no longer waiting" });
   }
 
+  metric("Leaves");
   return json(200, { ticket, status: "left" });
 };
