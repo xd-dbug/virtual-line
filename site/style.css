@@ -1,41 +1,130 @@
-/* Shared by the owner page (index.html) and the participant page (join.html) */
+/* Shared by the owner page (index.html) and the participant page (join.html).
+   Theme inspired by "Ordered Zen" (CSS Zen Garden #133, Steve Smith, 2004): its earthy palette,
+   Tahoma/Verdana type, flat square panels and olive header bars. Original CSS; no rules or
+   artwork copied. Link colors are darkened from the original so text passes WCAG AA. */
+
 [hidden] { display: none !important; }  /* our own CSS must never un-hide a hidden element */
 
 :root {
-  color-scheme: light dark;  /* follow the phone's dark mode, including form controls */
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+  --cream: #e9e6d9;      /* page background */
+  --panel: #ffffff;      /* content panels */
+  --ink: #555040;        /* body text, title bar */
+  --olive: #6e6855;      /* section bars, primary buttons */
+  --slate: #4f6577;      /* links, focus ring (deeper than the original #8297a7 for contrast) */
+  --mauve: #77597d;      /* visited links (deeper than the original #a082a7) */
+  --gap: 5px;            /* the cream strip between panels */
+
+  color-scheme: light;   /* the palette is designed for light only */
+  font: 100%/1.5 Tahoma, Verdana, "DejaVu Sans", sans-serif;
+  color: var(--ink);
+  background: var(--cream);
 }
 
 body {
-  max-width: 32rem;  /* full width on a phone, a readable column on a laptop */
+  max-width: 32rem;  /* full width on a phone, a column on a laptop or projector */
   margin: 0 auto;
   padding: 1rem;
 }
 
-h1 { font-size: 1.75rem; overflow-wrap: anywhere; }
+/* ---------- Bars and panels ---------- */
+h1 {
+  margin: 0 0 var(--gap);
+  padding: 0.75rem 1rem;
+  font-size: 1.5rem;
+  color: var(--panel);
+  background: var(--ink);
+  overflow-wrap: anywhere;  /* long names wrap instead of widening the page */
+}
+
+form, section {
+  margin: 0 0 var(--gap);
+  padding: 1rem;
+  background: var(--panel);
+}
+
+h2 {
+  margin: 1rem -1rem 0.5rem;  /* bleed to the panel edges, like a section header */
+  padding: 0.25rem 1rem;
+  font-size: 1.2rem;          /* large + bold, so cream-on-olive meets contrast for large text */
+  color: var(--cream);
+  background: var(--olive);
+}
+
+p { margin: 0.5rem 0; }
+
+#message:empty { display: none; }
+#message {
+  margin: 0 0 var(--gap);
+  padding: 0.75rem 1rem;
+  font-weight: bold;
+  background: var(--panel);
+  border-left: var(--gap) solid var(--olive);
+}
+
+/* ---------- Forms and buttons ---------- */
+label { font-weight: bold; }
 
 input, button {
-  font: inherit;  /* 16px or more stops iOS from zooming in when you tap the input */
+  font: inherit;              /* 16px or more stops iOS from zooming in when you tap the input */
   width: 100%;
   box-sizing: border-box;
   padding: 0.75rem;
   margin-top: 0.5rem;
-  border-radius: 0.5rem;
+  border: 1px solid var(--olive);
+  border-radius: 0;           /* flat, square edges throughout */
+  color: var(--ink);
+  background: var(--panel);
 }
 
-button { min-height: 3rem; cursor: pointer; }  /* 48px: easy to hit with a thumb */
+button {
+  min-height: 3rem;           /* 48px: easy to hit with a thumb */
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--panel);
+  background: var(--olive);
+}
+button:hover:not(:disabled) { background: var(--ink); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-#my-ticket, #serving { font-size: 3rem; font-weight: 700; }  /* the number you glance at */
-#status { font-size: 1.5rem; }
-#message { font-weight: 600; }
-#waiting li { font-size: 1.25rem; }
+/* Secondary actions: outlined, so Next/Join stay the obvious main button */
+#close, #leave { color: var(--olive); background: var(--panel); }
+#close:hover:not(:disabled), #leave:hover:not(:disabled) { background: var(--cream); }
+
+:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
+
+a { color: var(--slate); overflow-wrap: anywhere; }
+a:visited { color: var(--mauve); }
+a:hover { text-decoration: none; }
+
+/* ---------- Queue content ---------- */
+#my-ticket { margin: 0; font-size: 3rem; font-weight: bold; color: var(--olive); }  /* the number a participant glances at */
+#serving { font-size: 1.5rem; }   /* owner view: reads as a line of text, not a headline */
+#status { font-size: 1.25rem; }
+
+/* "It's your turn": the ticket panel flips to solid olive so it reads at a glance */
+#ticket-view.turn { color: var(--panel); background: var(--olive); }  /* white on olive: 5.6:1 */
+#ticket-view.turn #my-ticket { color: var(--panel); }
+#ticket-view.turn #status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  font-size: 2rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: var(--panel);  /* inverted strip: ink on white (8:1), the brightest thing on the olive panel */
+}
+
+#waiting { margin: 0; padding: 0; list-style: none; }  /* rows already show the ticket number */
+#waiting li {
+  padding: 0.5rem 0;
+  font-size: 1.125rem;
+  border-bottom: 1px dotted var(--olive);
+}
+#waiting li:last-child { border-bottom: 0; }
 
 #qr {
   display: block;
   width: min(100%, 20rem);
   height: auto;
-  margin: 1rem auto;
+  margin: 0 auto 0.5rem;
   image-rendering: pixelated;  /* scale up without blurring the squares */
 }
