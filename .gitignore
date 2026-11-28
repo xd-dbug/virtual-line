@@ -1,0 +1,4 @@
+# sam build output
+.aws-sam/
+node_modules/
+.env

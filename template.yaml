@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Virtual line - step 1 skeleton (table, HTTP API, create/get, static site)
+
+Parameters:
+  DeployTarget:
+    Type: String
+    AllowedValues: [local, aws]
+    Default: local
+  WsManagementEndpoint:
+    Type: String
+    Default: ""
+    Description: URL the Lambdas use to push WebSocket messages. Differs between LocalEmu and AWS. Empty until step 3.
+
+Conditions:
+  IsAws: !Equals [!Ref DeployTarget, aws]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x          # ships AWS SDK v3, so no node_modules / no build step
+    CodeUri: src/
+    MemorySize: 256
+    Timeout: 10
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref QueueTable
+        WS_ENDPOINT: !Ref WsManagementEndpoint
+
+Resources:
+  # ---------- Data ----------
+  QueueTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
+  # ---------- HTTP API ----------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: ["*"]      # no cookies; auth is a token in a custom header
+        AllowMethods: [GET, POST]
+        AllowHeaders: [content-type, x-owner-token, x-entry-token]
+        MaxAge: 600
+
+  # One role shared by every HTTP Lambda: table access + permission to push to WebSocket clients
+  HttpFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: queue-table-and-broadcast
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                Resource: !GetAtt QueueTable.Arn
+              - Effect: Allow
+                Action: execute-api:ManageConnections
+                # Any API id for now; tightened to the WebSocket API's id in step 3
+                Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:*/*/POST/@connections/*
+
+  CreateQueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: createQueue.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Create:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues
+
+  GetQueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: getQueue.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Get:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /queues/{id}
+
+  # ---------- Static frontend ----------
+  # AWS: private bucket behind CloudFront. Local: plain S3 website (no CloudFront in the emulator).
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration: !If
+        - IsAws
+        - !Ref AWS::NoValue
+        - IndexDocument: index.html
+
+  SiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: IsAws
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-site
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: IsAws
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""   # required empty when using OAC
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad   # AWS managed "CachingDisabled"
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: IsAws
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${SiteBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}
+
+Outputs:
+  ApiId:
+    Value: !Ref HttpApi
+  ApiUrl:
+    Condition: IsAws
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  TableName:
+    Value: !Ref QueueTable
+  SiteBucketName:
+    Value: !Ref SiteBucket
+  SiteUrl:
+    Condition: IsAws
+    Value: !Sub https://${SiteDistribution.DomainName}
