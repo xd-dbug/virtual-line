@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Virtual line - step 1 skeleton (table, HTTP API, create/get, static site)
+Description: Virtual line - scan a QR code, join a line, watch your place live
 
 Parameters:
   DeployTarget:
@@ -10,10 +10,11 @@ Parameters:
   WsManagementEndpoint:
     Type: String
     Default: ""
-    Description: URL the Lambdas use to push WebSocket messages. Differs between LocalEmu and AWS. Empty until step 3.
+    Description: Override for the WebSocket management URL (e.g. an emulator). Empty = this stack's WsApi on AWS.
 
 Conditions:
   IsAws: !Equals [!Ref DeployTarget, aws]
+  HasWsEndpointOverride: !Not [!Equals [!Ref WsManagementEndpoint, ""]]
 
 Globals:
   Function:
@@ -24,7 +25,10 @@ Globals:
     Environment:
       Variables:
         TABLE_NAME: !Ref QueueTable
-        WS_ENDPOINT: !Ref WsManagementEndpoint
+        WS_ENDPOINT: !If
+          - HasWsEndpointOverride
+          - !Ref WsManagementEndpoint
+          - !Sub https://${WsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${WsStage}
 
 Resources:
   # ---------- Data ----------
@@ -85,8 +89,8 @@ Resources:
                 Resource: !GetAtt QueueTable.Arn
               - Effect: Allow
                 Action: execute-api:ManageConnections
-                # Any API id for now; tightened to the WebSocket API's id in step 3
-                Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:*/*/POST/@connections/*
+                # Only this stack's WebSocket API, only postToConnection
+                Resource: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WsApi}/*/POST/@connections/*
 
   CreateQueueFunction:
     Type: AWS::Serverless::Function
@@ -210,6 +214,81 @@ Resources:
           ]
         }
 
+  # ---------- WebSocket API: push "something changed" to open pages ----------
+  # SAM has no WebSocket resource type, so these are plain API Gateway v2 resources
+  WsApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub ${AWS::StackName}-ws
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.action   # required; clients never send messages
+
+  WsStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref WsApi
+      StageName: live
+      AutoDeploy: true
+
+  WsConnectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: wsConnect.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+
+  WsDisconnectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: wsDisconnect.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+
+  WsConnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WsApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsConnectFunction.Arn}/invocations
+
+  WsDisconnectIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref WsApi
+      IntegrationType: AWS_PROXY
+      IntegrationMethod: POST
+      IntegrationUri: !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${WsDisconnectFunction.Arn}/invocations
+
+  WsConnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WsApi
+      RouteKey: $connect
+      Target: !Sub integrations/${WsConnectIntegration}
+
+  WsDisconnectRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref WsApi
+      RouteKey: $disconnect
+      Target: !Sub integrations/${WsDisconnectIntegration}
+
+  # Let API Gateway (this WebSocket API only) invoke the two Lambdas
+  WsConnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsConnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WsApi}/*
+
+  WsDisconnectPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WsDisconnectFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WsApi}/*
+
   # ---------- Static frontend ----------
   # AWS: private bucket behind CloudFront. Local: plain S3 website (no CloudFront in the emulator).
   SiteBucket:
@@ -275,6 +354,9 @@ Outputs:
     Value: !Ref QueueTable
   SiteBucketName:
     Value: !Ref SiteBucket
+  WsUrl:
+    Condition: IsAws
+    Value: !Sub wss://${WsApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${WsStage}
   SiteUrl:
     Condition: IsAws
     Value: !Sub https://${SiteDistribution.DomainName}

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, json, parseBody, ticketKey, metric } from "./shared.mjs";
+import { ddb, TABLE, json, parseBody, ticketKey, metric, broadcast } from "./shared.mjs";
 
 const TICKET_TTL_SECONDS = 24 * 60 * 60;
 
@@ -51,5 +51,6 @@ export const handler = async (event) => {
   }));
 
   metric("Joins");
+  await broadcast(id);
   return json(201, { ticket, entryToken });
 };

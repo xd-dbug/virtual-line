@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, QueryCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
 
 
 // Created once per Lambda container, reused across invocations
@@ -64,3 +64,38 @@ export const metric = (name, value = 1, unit = "Count") =>
     Service: "virtual-line",
     [name]: value,
   }) + "\n");
+
+// Tell every open page on this queue "something changed"; pages re-fetch via GET (names stay owner-only).
+// Never throws: a failed push must not fail the join/next that triggered it. Polling covers any gap.
+let ws;  // { client, Post }: loaded on first use, so a missing SDK module can't break other handlers
+export const broadcast = async (queueId) => {
+  if (!process.env.WS_ENDPOINT) return;
+  try {
+    if (!ws) {
+      const sdk = await import("@aws-sdk/client-apigatewaymanagementapi");
+      // maxAttempts 1: don't hold up a join retrying a push; polling covers a missed one
+      const client = new sdk.ApiGatewayManagementApiClient({ endpoint: process.env.WS_ENDPOINT, maxAttempts: 1 });
+      ws = { client, Post: sdk.PostToConnectionCommand };
+    }
+    const { Items = [] } = await ddb.send(new QueryCommand({
+      TableName: TABLE,
+      KeyConditionExpression: "PK = :pk AND begins_with(SK, :conn)",
+      ExpressionAttributeValues: { ":pk": `QUEUE#${queueId}`, ":conn": "CONN#" },
+    }));
+    const Data = JSON.stringify({ type: "changed" });
+    await Promise.all(Items.map(async ({ SK }) => {
+      try {
+        await ws.client.send(new ws.Post({ ConnectionId: SK.slice("CONN#".length), Data }));
+      } catch (err) {
+        if (err.$metadata?.httpStatusCode === 410) {
+          // 410 Gone: the page closed without a clean $disconnect
+          await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { PK: `QUEUE#${queueId}`, SK } }));
+        } else {
+          console.error("push failed", SK, err.name);  // each push fails alone; the others still finish
+        }
+      }
+    }));
+  } catch (err) {
+    console.error("broadcast failed", queueId, err.name, err.message);
+  }
+};

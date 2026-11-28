@@ -1,5 +1,5 @@
 import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, json, loadQueue, isOwner } from "./shared.mjs";
+import { ddb, TABLE, json, loadQueue, isOwner, broadcast } from "./shared.mjs";
 
 export const handler = async (event) => {
   const { id } = event.pathParameters;
@@ -15,5 +15,6 @@ export const handler = async (event) => {
     ExpressionAttributeValues: { ":closed": "closed" },
   }));
 
+  await broadcast(id);
   return json(200, { status: "closed" });
 };
