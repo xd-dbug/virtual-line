@@ -78,4 +78,5 @@ if (!queueId) {
   $("manage").hidden = false;
   refresh();
   setInterval(refresh, 3000);
+  subscribe(queueId, refresh);
 }

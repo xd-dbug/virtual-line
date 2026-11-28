@@ -22,13 +22,15 @@ BUCKET=$(output SiteBucketName)
 
 if [[ "$TARGET" == "local" ]]; then
   API_URL="http://$API_ID.execute-api.localhost:4566"
+  WS_URL=""   # LocalEmu cannot create WebSocket APIs; pages fall back to polling
   SITE_URL="http://$BUCKET.s3-website.localhost:4566"
 else
   API_URL=$(output ApiUrl)
+  WS_URL=$(output WsUrl)
   SITE_URL=$(output SiteUrl)
 fi
 
-echo "window.API_URL = \"$API_URL\";" > site/config.js
+echo "window.API_URL = \"$API_URL\"; window.WS_URL = \"$WS_URL\";" > site/config.js
 aws s3 sync site/ "s3://$BUCKET" --delete
 
 echo "API:  $API_URL"
