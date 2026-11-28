@@ -2,3 +2,4 @@
 .aws-sam/
 node_modules/
 .env
+site/config.js

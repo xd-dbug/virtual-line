@@ -1,0 +1,19 @@
+version = 0.1
+
+[local.deploy.parameters]
+stack_name = "virtual-line"
+region = "us-east-1"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+fail_on_empty_changeset = false
+parameter_overrides = "DeployTarget=local"
+
+[aws.deploy.parameters]
+stack_name = "virtual-line"
+region = "us-east-1"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+fail_on_empty_changeset = false
+parameter_overrides = "DeployTarget=aws"
