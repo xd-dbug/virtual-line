@@ -104,7 +104,14 @@ a:hover { text-decoration: none; }
 /* "It's your turn": the ticket panel flips to solid olive so it reads at a glance */
 #ticket-view.turn { color: var(--panel); background: var(--olive); }  /* white on olive: 5.6:1 */
 #ticket-view.turn #my-ticket { color: var(--panel); }
-#ticket-view.turn #status { font-size: 2rem; font-weight: bold; }
+#ticket-view.turn #status {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  font-size: 2rem;
+  font-weight: bold;
+  color: var(--ink);
+  background: var(--panel);  /* inverted strip: ink on white (8:1), the brightest thing on the olive panel */
+}
 
 @media (prefers-reduced-motion: no-preference) {
   #ticket-view.turn { animation: turn-pulse 1s ease-out 3; }  /* a few pulses, then still */
