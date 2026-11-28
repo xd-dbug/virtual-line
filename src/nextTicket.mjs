@@ -1,5 +1,5 @@
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, json, parseBody, loadQueue, isOwner, waitingTickets, ticketKey } from "./shared.mjs";
+import { ddb, TABLE, json, parseBody, loadQueue, isOwner, waitingTickets, ticketKey, metric } from "./shared.mjs";
 
 export const handler = async (event) => {
     const { id } = event.pathParameters;
@@ -47,5 +47,7 @@ export const handler = async (event) => {
         return json(409, { error: "The line just changed. Refresh and try again." });
     }
 
+    metric("Served");
+    metric("WaitSeconds", Math.round((Date.now() - Date.parse(next.joinedAt)) / 1000), "Seconds");
     return json(200, { nowServing: next.ticket, name: next.name });
 };

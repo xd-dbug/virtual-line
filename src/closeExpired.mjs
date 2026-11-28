@@ -1,5 +1,5 @@
 import { ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE } from "./shared.mjs";
+import { ddb, TABLE, metric } from "./shared.mjs";
 
 // Runs on a schedule: closes every open line whose closesAt has passed
 export const handler = async () => {
@@ -37,5 +37,6 @@ export const handler = async () => {
     ExclusiveStartKey = page.LastEvaluatedKey;  // Scan returns at most 1 MB per page
   } while (ExclusiveStartKey);
 
+  if (closed) metric("QueuesAutoClosed", closed);
   return { closed };
 };

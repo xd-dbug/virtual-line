@@ -178,6 +178,38 @@ Resources:
           Properties:
             Schedule: rate(15 minutes)
 
+  # ---------- Observability ----------
+  # Custom metrics come from EMF log lines (src/shared.mjs metric()); API + Lambda metrics are built in
+  OpsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref AWS::StackName
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            { "type": "metric", "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": { "title": "Line activity (per 5 min)", "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+                "metrics": [
+                  ["VirtualLine", "Joins", "Service", "virtual-line"],
+                  ["VirtualLine", "Served", "Service", "virtual-line"],
+                  ["VirtualLine", "Leaves", "Service", "virtual-line"],
+                  ["VirtualLine", "QueuesCreated", "Service", "virtual-line"],
+                  ["VirtualLine", "QueuesAutoClosed", "Service", "virtual-line"] ] } },
+            { "type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": { "title": "Wait time, join to called (seconds)", "region": "${AWS::Region}", "period": 300,
+                "metrics": [
+                  ["VirtualLine", "WaitSeconds", "Service", "virtual-line", { "stat": "Average", "label": "average" }],
+                  ["VirtualLine", "WaitSeconds", "Service", "virtual-line", { "stat": "p90", "label": "p90" }] ] } },
+            { "type": "metric", "x": 0, "y": 6, "width": 24, "height": 6,
+              "properties": { "title": "API requests, errors and Lambda throttles", "region": "${AWS::Region}", "stat": "Sum", "period": 300,
+                "metrics": [
+                  ["AWS/ApiGateway", "Count", "ApiId", "${HttpApi}"],
+                  ["AWS/ApiGateway", "4xx", "ApiId", "${HttpApi}"],
+                  ["AWS/ApiGateway", "5xx", "ApiId", "${HttpApi}"],
+                  ["AWS/Lambda", "Throttles"] ] } }
+          ]
+        }
+
   # ---------- Static frontend ----------
   # AWS: private bucket behind CloudFront. Local: plain S3 website (no CloudFront in the emulator).
   SiteBucket:

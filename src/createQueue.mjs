@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, json, parseBody } from "./shared.mjs";
+import { ddb, TABLE, json, parseBody, metric } from "./shared.mjs";
 
 const OPEN_HOURS = 8;
 
@@ -32,5 +32,6 @@ export const handler = async (event) => {
     ConditionExpression: "attribute_not_exists(PK)",  // never overwrite an existing queue
   }));
 
+  metric("QueuesCreated");
   return json(201, { id, ownerToken, name, closesAt });
 };
