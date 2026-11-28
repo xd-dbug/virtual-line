@@ -1,29 +1,33 @@
 <!doctype html>
 <html lang="en">
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Join the line</title>
-  <script src="config.js"></script>
-  <script src="api.js"></script>
-  <script src="join.js" defer></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Join the line</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="config.js"></script>
+    <script src="api.js"></script>
+    <script src="join.js" defer></script>
 </head>
+
 <body>
-  <h1 id="queue-name">Loading…</h1>
-  <p id="message"></p>
+    <h1 id="queue-name">Loading…</h1>
+    <p id="message"></p>
 
-  <form id="join-form" hidden>
-    <label for="name">Your name</label>
-    <input id="name" maxlength="40" required autocomplete="given-name">
-    <button type="submit">Join the line</button>
-  </form>
+    <form id="join-form" hidden>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="40" required autocomplete="given-name">
+        <button type="submit">Join the line</button>
+    </form>
 
-  <section id="ticket-view" hidden>
-    <p>Your number</p>
-    <p id="my-ticket"></p>
-    <p id="status"></p>
-    <p>Now serving: <span id="now-serving"></span></p>
-    <button id="leave" type="button">Leave the line</button>
-  </section>
+    <section id="ticket-view" hidden>
+        <p>Your number</p>
+        <p id="my-ticket"></p>
+        <p id="status"></p>
+        <p>Now serving: <span id="now-serving"></span></p>
+        <button id="leave" type="button">Leave the line</button>
+    </section>
 </body>
+
 </html>
