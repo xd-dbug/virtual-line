@@ -1,0 +1,72 @@
+// Owner page: index.html creates a line; index.html?q={queueId} manages it
+const queueId = new URLSearchParams(location.search).get("q");
+const tokenKey = (id) => `virtual-line:owner:${id}`;
+const ownerToken = queueId && localStorage.getItem(tokenKey(queueId));
+const $ = (id) => document.getElementById(id);
+let current = null;  // last state shown; Next sends its nowServing as `from`
+let busy = false;    // a Next request is in flight
+
+function render(queue) {
+  current = queue;
+  $("title").textContent = queue.name;
+  $("status").textContent = queue.status === "open" ? "Open" : "Closed to new joins";
+  $("serving").textContent = queue.nowServing ? `#${queue.nowServing} ${queue.servingName ?? ""}` : "Nobody yet";
+  $("count").textContent = queue.waiting.length;
+  $("waiting").replaceChildren(...queue.waiting.map((w) => {
+    const li = document.createElement("li");
+    li.textContent = `#${w.ticket} ${w.name}`;
+    return li;
+  }));
+  $("next").disabled = busy || queue.waiting.length === 0;
+  $("close").hidden = queue.status !== "open";
+}
+
+async function refresh() {
+  const { status, data } = await api("GET", `/queues/${queueId}`, { headers: { "x-owner-token": ownerToken } });
+  if (status === 200) render(data);
+}
+
+$("create-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("create-form").querySelector("button");
+  button.disabled = true;
+  const { status, data } = await api("POST", "/queues", { body: { name: $("queue-name").value } });
+  if (status !== 201) {
+    button.disabled = false;
+    $("message").textContent = data.error ?? "Couldn't create the line. Please try again.";
+    return;
+  }
+  localStorage.setItem(tokenKey(data.id), data.ownerToken);
+  location.search = `?q=${data.id}`;  // reload into the manage view for this line
+});
+
+$("next").addEventListener("click", async () => {
+  busy = true;
+  $("next").disabled = true;
+  const { status, data } = await api("POST", `/queues/${queueId}/next`, {
+    body: { from: current.nowServing },
+    headers: { "x-owner-token": ownerToken },
+  });
+  busy = false;
+  $("message").textContent = status === 200 ? "" : data.error ?? "Couldn't call the next person.";
+  await refresh();
+});
+
+$("close").addEventListener("click", async () => {
+  if (!confirm("Close the line to new people? Everyone already in line can still be served.")) return;
+  await api("POST", `/queues/${queueId}/close`, { headers: { "x-owner-token": ownerToken } });
+  refresh();
+});
+
+if (!queueId) {
+  $("create-form").hidden = false;
+} else if (!ownerToken) {
+  $("message").textContent = "This device doesn't have the owner key for this line.";
+} else {
+  const joinUrl = new URL(`join.html?q=${queueId}`, location.href).href;
+  $("join-link").href = joinUrl;
+  $("join-link").textContent = joinUrl;
+  $("manage").hidden = false;
+  refresh();
+  setInterval(refresh, 3000);
+}
