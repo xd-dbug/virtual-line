@@ -1,5 +1,7 @@
+import { timingSafeEqual } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
+
 
 // Created once per Lambda container, reused across invocations
 export const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
@@ -21,4 +23,32 @@ export const parseBody = (event) => {
   } catch {
     return null;
   }
+};
+
+// TICKET#000042: zero-padded so DynamoDB's string sort matches numeric order
+export const ticketKey = (n) => `TICKET#${String(n).padStart(6, "0")}`;
+
+// One Query returns the whole queue: META plus every TICKET item
+export const loadQueue = async (id) => {
+  const { Items = [] } = await ddb.send(new QueryCommand({
+    TableName: TABLE,
+    KeyConditionExpression: "PK = :pk",
+    ExpressionAttributeValues: { ":pk": `QUEUE#${id}` },
+    ConsistentRead: true,
+  }));
+  return {
+    meta: Items.find((item) => item.SK === "META"),
+    tickets: Items.filter((item) => item.SK.startsWith("TICKET#")),
+  };
+};
+
+// Still in line: not served or left, and behind whoever is being served
+export const waitingTickets = (meta, tickets) =>
+  tickets.filter((t) => t.status === "waiting" && t.ticket > meta.nowServing);
+
+// Constant-time compare, so response timing can't reveal how much of a guess was right
+export const isOwner = (meta, event) => {
+  const given = Buffer.from(event.headers?.["x-owner-token"] ?? "");
+  const real = Buffer.from(meta.ownerToken);
+  return given.length === real.length && timingSafeEqual(given, real);
 };

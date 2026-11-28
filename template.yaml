@@ -113,7 +113,59 @@ Resources:
             Method: GET
             Path: /queues/{id}
 
-  # ---------- Static frontend ----------
+  JoinQueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: joinQueue.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Join:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues/{id}/join
+
+  LeaveQueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: leaveQueue.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Leave:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues/{id}/leave
+
+  NextTicketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: nextTicket.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Next:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues/{id}/next
+
+  CloseQueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: closeQueue.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Close:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues/{id}/close
+
+git add template.yaml  # ---------- Static frontend ----------
   # AWS: private bucket behind CloudFront. Local: plain S3 website (no CloudFront in the emulator).
   SiteBucket:
     Type: AWS::S3::Bucket
