@@ -81,6 +81,7 @@ Resources:
                   - dynamodb:UpdateItem
                   - dynamodb:DeleteItem
                   - dynamodb:Query
+                  - dynamodb:Scan   # closeExpired looks across all lines
                 Resource: !GetAtt QueueTable.Arn
               - Effect: Allow
                 Action: execute-api:ManageConnections
@@ -164,6 +165,18 @@ Resources:
             ApiId: !Ref HttpApi
             Method: POST
             Path: /queues/{id}/close
+
+  # EventBridge rule runs this every 15 minutes to close lines past closesAt
+  CloseExpiredFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: closeExpired.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        Every15Minutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
 
   # ---------- Static frontend ----------
   # AWS: private bucket behind CloudFront. Local: plain S3 website (no CloudFront in the emulator).
