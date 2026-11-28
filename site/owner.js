@@ -66,6 +66,12 @@ if (!queueId) {
   const joinUrl = new URL(`join.html?q=${queueId}`, location.href).href;
   $("join-link").href = joinUrl;
   $("join-link").textContent = joinUrl;
+  if (typeof qrcode === "function") {  // CDN unreachable? the text link above still works
+    const qr = qrcode(0, "M");  // 0 = smallest QR that fits; M = still scans with ~15% damaged or glared
+    qr.addData(joinUrl);
+    qr.make();
+    $("qr").src = qr.createDataURL(8, 4);  // 8 px per square, 4-square blank border scanners need
+  }
   $("manage").hidden = false;
   refresh();
   setInterval(refresh, 3000);
