@@ -34,7 +34,10 @@ function render(queue) {
     queue.nowServing === mine.ticket ? "It's your turn!" :
     ahead === 0 ? "You're next!" :
     `${ahead} ahead of you`;
-  $("leave").hidden = queue.nowServing === mine.ticket;
+  const myTurn = queue.nowServing === mine.ticket;
+  $("leave").hidden = myTurn;
+  $("ticket-view").classList.toggle("turn", myTurn);  // style.css makes this state stand out
+  document.title = myTurn ? "It's your turn! · Join the line" : "Join the line";  // visible from another tab
   show({ ticket: true });
 }
 
