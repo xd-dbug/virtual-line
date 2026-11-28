@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Virtual Line</title>
+    <script src="config.js"></script>
+</head>
+
+<body>
+    <h1>Virtual Line</h1>
+    <p>API: <code id="api"></code></p>
+    <p>API check: <span id="check">…</span></p>
+    <script>
+        document.getElementById("api").textContent = window.API_URL;
+        fetch(`${window.API_URL}/queues/healthcheck`)
+            .then((res) => {
+                document.getElementById("check").textContent =
+                    res.status === 404 ? "reachable ✓" : `unexpected ${res.status}`;
+            })
+            .catch((err) => {
+                document.getElementById("check").textContent = `failed: ${err.message}`;
+            });
+    </script>
+</body>
+
+</html>
