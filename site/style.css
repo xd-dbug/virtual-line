@@ -113,14 +113,6 @@ a:hover { text-decoration: none; }
   background: var(--panel);  /* inverted strip: ink on white (8:1), the brightest thing on the olive panel */
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  #ticket-view.turn { animation: turn-pulse 1s ease-out 3; }  /* a few pulses, then still */
-}
-@keyframes turn-pulse {
-  from { box-shadow: 0 0 0 0 var(--olive); }
-  to   { box-shadow: 0 0 0 1rem transparent; }
-}
-
 #waiting { margin: 0; padding: 0; list-style: none; }  /* rows already show the ticket number */
 #waiting li {
   padding: 0.5rem 0;
