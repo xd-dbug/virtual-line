@@ -1,0 +1,33 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # lets the job ask GitHub for an OIDC token
+  contents: read    # lets checkout read the repo
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false   # never kill a CloudFormation update halfway
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false   # don't leave the GitHub token in .git/config
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: aws-actions/setup-sam@v3
+        with:
+          use-installer: true
+
+      - run: scripts/deploy.sh aws
