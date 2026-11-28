@@ -1,0 +1,41 @@
+/* Shared by the owner page (index.html) and the participant page (join.html) */
+[hidden] { display: none !important; }  /* our own CSS must never un-hide a hidden element */
+
+:root {
+  color-scheme: light dark;  /* follow the phone's dark mode, including form controls */
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  max-width: 32rem;  /* full width on a phone, a readable column on a laptop */
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1 { font-size: 1.75rem; overflow-wrap: anywhere; }
+
+input, button {
+  font: inherit;  /* 16px or more stops iOS from zooming in when you tap the input */
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  border-radius: 0.5rem;
+}
+
+button { min-height: 3rem; cursor: pointer; }  /* 48px: easy to hit with a thumb */
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+#my-ticket, #serving { font-size: 3rem; font-weight: 700; }  /* the number you glance at */
+#status { font-size: 1.5rem; }
+#message { font-weight: 600; }
+#waiting li { font-size: 1.25rem; }
+
+#qr {
+  display: block;
+  width: min(100%, 20rem);
+  height: auto;
+  margin: 1rem auto;
+  image-rendering: pixelated;  /* scale up without blurring the squares */
+}
