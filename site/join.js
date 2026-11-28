@@ -71,3 +71,4 @@ $("leave").addEventListener("click", async () => {
 
 refresh();
 setInterval(refresh, 3000);
+subscribe(queueId, refresh);

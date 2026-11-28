@@ -13,3 +13,14 @@ async function api(method, path, { body, headers = {} } = {}) {
     return { status: res.status, data: await res.json().catch(() => ({})) };
   }
 }
+// Live updates: the WebSocket only says "changed"; the page re-fetches as usual.
+// Polling keeps running, so a blocked or dropped socket just means slower updates.
+function subscribe(queueId, onChange) {
+  if (!window.WS_URL) return;  // e.g. local deploys: no WebSocket API
+  const connect = () => {
+    const socket = new WebSocket(`${window.WS_URL}?queueId=${encodeURIComponent(queueId)}`);
+    socket.onmessage = () => onChange();
+    socket.onclose = () => setTimeout(connect, 5000);  // reconnect after drops (phone sleep, Wi-Fi)
+  };
+  connect();
+}
