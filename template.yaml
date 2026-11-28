@@ -165,7 +165,7 @@ Resources:
             Method: POST
             Path: /queues/{id}/close
 
-git add template.yaml  # ---------- Static frontend ----------
+  # ---------- Static frontend ----------
   # AWS: private bucket behind CloudFront. Local: plain S3 website (no CloudFront in the emulator).
   SiteBucket:
     Type: AWS::S3::Bucket
