@@ -1,0 +1,153 @@
+# Virtual Line
+
+A virtual line anyone can open in seconds for office hours, the printer or advising. The owner creates a line and gets a QR code. People scan it, enter a name, and watch their place update live. The owner presses **Next**.
+
+**Live demo:** https://d2gx1u52db8j16.cloudfront.net
+
+Built for the Neumont Coding Jam, track *"The line is too long."*
+
+## How it works
+
+| Owner (`/`) | Participant (`join.html?q={id}`, from the QR) |
+|---|---|
+| Create a line and get a QR code and join link | Enter a name and get a ticket number |
+| See who's waiting (names), who's being served, average wait | See "N ahead of you", "You're next!", then **"It's your turn!"** |
+| **Next** calls the next person (skips anyone who left) | **Leave** at any time; your place survives a refresh |
+| **Close** stops new joins; Next still serves the line | Updates arrive live; no refresh needed |
+
+There are no accounts. Creating a line returns a random **owner token**, and joining returns a random **entry token**. Each stays in that browser's `localStorage` and is sent as a header to prove who you are.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Phone["Participant phone<br/>join.html"] --> CF["CloudFront + S3<br/>static site"]
+    Laptop["Owner laptop<br/>index.html"] --> CF
+    Phone --> API["HTTP API"]
+    Laptop --> API
+    API --> L["Lambda handlers<br/>Node.js 22"]
+    L --> DB[("DynamoDB<br/>single table")]
+    L -->|postToConnection| WS["WebSocket API"]
+    WS -->|changed| Phone
+    WS -->|changed| Laptop
+    EB["EventBridge<br/>every 15 min"] --> CE["closeExpired"]
+    CE --> DB
+```
+
+- **AWS SAM** template (`template.yaml`) for everything. The same template deploys to AWS and to the LocalEmu emulator.
+- **Node.js 22 Lambdas** using the AWS SDK v3 bundled in the runtime, so there's no `node_modules` and no build step.
+- **One DynamoDB table**, on-demand billing, TTL on `ttl`.
+- **HTTP API** for requests (CORS configured in the template) and a **WebSocket API** for push.
+- **Static frontend:** plain HTML, CSS and JS with no framework or build step, on a private S3 bucket behind CloudFront (Origin Access Control).
+
+### Data model
+
+Everything for a line lives in one partition, so one Query returns the line, its tickets and its open connections.
+
+| PK | SK | Attributes |
+|---|---|---|
+| `QUEUE#{id}` | `META` | name, ownerToken, status (`open`/`closed`), closesAt, nextTicket, nowServing |
+| `QUEUE#{id}` | `TICKET#000042` | ticket, name, status (`waiting`/`served`/`left`), entryToken, joinedAt, servedAt, ttl (24 h) |
+| `QUEUE#{id}` | `CONN#{connectionId}` | ttl (2 h) |
+| `CONN#{connectionId}` | `META` | queueId (reverse lookup for `$disconnect`), ttl |
+
+Ticket numbers are zero-padded so DynamoDB's string sort matches numeric order.
+
+### API
+
+| Method & path | Auth | Body | Result |
+|---|---|---|---|
+| `POST /queues` | none | `{name}` (1–60 chars) | `201 {id, ownerToken, name, closesAt}` (closes after 8 h) |
+| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, waiting:[{ticket}]}`; with the owner token, also names, `servingName`, `avgWaitSeconds` |
+| `POST /queues/{id}/join` | none | `{name}` (1–40 chars) | `201 {ticket, entryToken}` · `404` unknown · `409` closed |
+| `POST /queues/{id}/leave` | `x-entry-token` | `{ticket}` | `200` · `403` wrong token or no longer waiting |
+| `POST /queues/{id}/next` | `x-owner-token` | `{from}`: the `nowServing` on screen | `200 {nowServing, name}` · `409` nobody waiting / line already moved |
+| `POST /queues/{id}/close` | `x-owner-token` | | `200 {status: "closed"}` |
+
+WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, next and close, the server pushes `{"type":"changed"}`, and pages re-fetch with `GET`.
+
+## Correctness under concurrency
+
+- **Unique tickets:** join is a single `UpdateItem` that does `ADD nextTicket 1` with the condition `status = open`, returning the new value. The increment and the read are one atomic operation, so 50 simultaneous joins got 50 unique, consecutive numbers.
+- **Next never skips anyone:**
+  - The owner page sends the `nowServing` it's showing (`from`), and the handler refuses with a 409 if the line has already moved. That catches a double-click or a stale second tab.
+  - The write is a `TransactWriteItems` with two conditions: `nowServing` is unchanged (catching overlapping requests), and the ticket is still `waiting` (catching someone leaving mid-Next).
+  - Either both writes apply or neither does.
+- **Leave** is one conditional update: the entry token must match and the ticket must still be waiting.
+- **Lines auto-close:** a scheduled Lambda scans for open lines past `closesAt` and closes each with a conditional update, so it never fights an owner who just closed it.
+
+## Security notes
+
+- Tokens are 192 random bits. Owner tokens are compared with `crypto.timingSafeEqual`.
+- Responses are built from explicit allowlists, so tokens never leave the server. Names go only to the owner.
+- Every value from the API is written to the page with `textContent`, never `innerHTML`.
+- CORS allows `*`, which is safe here because auth uses custom headers, not cookies.
+- The QR library is pinned to an exact version and loaded with Subresource Integrity (`integrity="sha384-…"`).
+- CI holds no AWS keys. GitHub Actions assumes `github-deploy-virtual-line` through OIDC, and the trust policy only accepts `main` of this repo, using GitHub's immutable `owner@id/repo@id` subject. That role has `PowerUserAccess` plus IAM rights only on `virtual-line-*` roles, and it can't modify itself.
+
+## Live updates and resilience
+
+- Pages poll `GET` every 3 s and also subscribe to the WebSocket. A push triggers an immediate re-fetch, so updates usually land in about 150–450 ms.
+- `broadcast()` never fails the write that triggered it. Each push is attempted once, `410 Gone` connections are deleted, and other errors are logged.
+- `site/api.js` retries `503` responses (Lambda throttling: the handler never ran, so a retry can't duplicate a ticket) with exponential backoff and jitter, up to about 8 s.
+
+## Observability
+
+Handlers write CloudWatch **Embedded Metric Format** lines to stdout: `QueuesCreated`, `Joins`, `Leaves`, `Served`, `WaitSeconds` and `QueuesAutoClosed`, in namespace `VirtualLine`. The `virtual-line` CloudWatch dashboard, defined in the template, charts them alongside API request and error counts and Lambda throttles.
+
+## Project layout
+
+```
+.github/workflows/deploy.yml   CI: deploy main to AWS via OIDC
+infra/github-oidc.yaml         one-time setup: GitHub OIDC provider + deploy role
+template.yaml                  the whole app (SAM)
+samconfig.toml                 deploy settings for the local and aws targets
+scripts/deploy.sh              sam deploy, write site/config.js, sync site/ to S3
+src/                           Lambda handlers + shared.mjs (DynamoDB client, auth, metrics, broadcast)
+site/                          index.html + owner.js (owner), join.html + join.js (participant),
+                               api.js (fetch + retry + WebSocket), style.css
+```
+
+## Deploying
+
+**CI (normal path):** every push to `main` runs `.github/workflows/deploy.yml`, which assumes the deploy role and runs `scripts/deploy.sh aws`.
+
+**One-time setup** for a new AWS account:
+
+```bash
+aws cloudformation deploy --template-file infra/github-oidc.yaml \
+  --stack-name github-deploy-virtual-line --capabilities CAPABILITY_NAMED_IAM
+gh variable set AWS_DEPLOY_ROLE_ARN --body "<RoleArn output from the stack>"
+```
+
+Update the `sub` condition in `infra/github-oidc.yaml` to match your repository first. Check `gh api repos/{owner}/{repo}/actions/oidc/customization/sub` to see whether it uses the immutable format.
+
+**Manual deploy** (needs AWS credentials, e.g. `aws login`, plus the AWS SAM CLI):
+
+```bash
+scripts/deploy.sh aws
+```
+
+It deploys the stack, writes `site/config.js` with the API and WebSocket URLs, syncs `site/` to S3, and prints the site URL.
+
+## Local development
+
+```bash
+pipx install --python 3.13 --fetch-python=missing localemu   # localemu 1.4 doesn't resolve on Python 3.14
+localemu start -d
+scripts/deploy.sh local
+```
+
+LocalEmu deploys the table, Lambdas and bucket, but its CloudFormation **doesn't create API Gateway v2 (HTTP or WebSocket) APIs**. Use it to exercise handlers against its DynamoDB (`AWS_ENDPOINT_URL=http://localhost:4566`), and do integration testing on AWS.
+
+To preview the frontend against the deployed API, run `python3 -m http.server -d site 8000`. After any AWS deploy, `site/config.js` points at the live API.
+
+## Known limitations
+
+- New AWS accounts start with 10 concurrent Lambdas. Bursts beyond that are throttled and retried by the pages; request a quota increase for real events.
+- There's no committed test suite yet. Changes were verified with scripts against LocalEmu and the live API; see each PR's *Evidence* section.
+
+## Credits
+
+- Visual theme inspired by *Ordered Zen* (CSS Zen Garden #133) by Steve Smith. The palette and feel are borrowed, and the CSS is original.
+- QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) by Kazuhiko Arase.
