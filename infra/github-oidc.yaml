@@ -22,7 +22,8 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: repo:xd-dbug/virtual-line:ref:refs/heads/main
+                # Repo uses GitHub's immutable subject: owner@ownerId/repo@repoId
+                token.actions.githubusercontent.com:sub: repo:xd-dbug@195248511/virtual-line@1475865791:ref:refs/heads/main
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/PowerUserAccess   # everything except IAM
       Policies:
