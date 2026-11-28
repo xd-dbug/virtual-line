@@ -27,9 +27,11 @@ input, button {
 button { min-height: 3rem; cursor: pointer; }  /* 48px: easy to hit with a thumb */
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-#my-ticket, #serving { font-size: 3rem; font-weight: 700; }  /* the number you glance at */
+#my-ticket { font-size: 3rem; font-weight: 700; }  /* the number a participant glances at */
+#serving { font-size: 1.5rem; }  /* owner view: reads as a line of text, not a headline */
 #status { font-size: 1.5rem; }
 #message { font-weight: 600; }
+#waiting { list-style: none; padding-left: 0; }  /* rows already show the ticket number */
 #waiting li { font-size: 1.25rem; }
 
 #qr {
