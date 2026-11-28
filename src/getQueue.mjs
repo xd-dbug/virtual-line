@@ -10,6 +10,12 @@ export const handler = async (event) => {
     owner ? { ticket: t.ticket, name: t.name } : { ticket: t.ticket });
   const serving = tickets.find((t) => t.ticket === meta.nowServing);
 
+  // Average time from joining to being called, over everyone served so far
+  const served = tickets.filter((t) => t.servedAt);
+  const avgWaitSeconds = served.length
+    ? Math.round(served.reduce((sum, t) => sum + Date.parse(t.servedAt) - Date.parse(t.joinedAt), 0) / served.length / 1000)
+    : null;
+
   return json(200, {
     id,
     name: meta.name,
@@ -17,6 +23,6 @@ export const handler = async (event) => {
     closesAt: meta.closesAt,
     nowServing: meta.nowServing,
     waiting,
-    ...(owner && { servingName: serving?.name ?? null }),
+    ...(owner && { servingName: serving?.name ?? null, avgWaitSeconds }),
   });
 };

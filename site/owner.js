@@ -6,11 +6,14 @@ const $ = (id) => document.getElementById(id);
 let current = null;  // last state shown; Next sends its nowServing as `from`
 let busy = false;    // a Next request is in flight
 
+const formatWait = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
+
 function render(queue) {
   current = queue;
   $("title").textContent = queue.name;
   $("status").textContent = queue.status === "open" ? "Open" : "Closed to new joins";
   $("serving").textContent = queue.nowServing ? `#${queue.nowServing} ${queue.servingName ?? ""}` : "Nobody yet";
+  $("avg-wait").textContent = queue.avgWaitSeconds == null ? "No one served yet" : formatWait(queue.avgWaitSeconds);
   $("count").textContent = queue.waiting.length;
   $("waiting").replaceChildren(...queue.waiting.map((w) => {
     const li = document.createElement("li");
