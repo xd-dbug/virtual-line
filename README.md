@@ -14,6 +14,7 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 | See who's waiting (names), who's being served, average wait | See "N ahead of you", "You're next!", then **"It's your turn!"** |
 | **Next** calls the next person (skips anyone who left) | **Leave** at any time; your place survives a refresh |
 | | **I'm done** when it's your turn calls the next person up |
+| | A chime, vibration and notification when you're next and when it's your turn; the tab icon shows your place |
 | **Close** stops new joins; Next still serves the line | Updates arrive live; no refresh needed, including "line closed" |
 
 There are no accounts. Creating a line returns a random **owner token**, and joining returns a random **entry token**. Each stays in that browser's `localStorage` and is sent as a header to prove who you are.
@@ -92,6 +93,7 @@ WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, ne
 
 - Pages poll `GET` every 3 s and also subscribe to the WebSocket. A push triggers an immediate re-fetch, so updates usually land in about 150–450 ms.
 - `broadcast()` never fails the write that triggered it. Each push is attempted once, `410 Gone` connections are deleted, and other errors are logged.
+- Participant alerts (`site/alerts.js`) fire when the line moves while the page is open: generated Web Audio tones, `navigator.vibrate`, and a system notification when the tab is in the background (through a tiny service worker, `site/sw.js`, because Android Chrome requires one). Browsers only allow sound and notifications after a tap, so the Join tap unlocks them; after a reload a "Turn on sound and alerts" button does. A closed tab or locked phone gets no alert, since there's no Web Push.
 - `site/api.js` retries `503` responses (Lambda throttling: the handler never ran, so a retry can't duplicate a ticket) with exponential backoff and jitter, up to about 8 s.
 
 ## Observability
@@ -108,7 +110,7 @@ samconfig.toml                 deploy settings for the local and aws targets
 scripts/deploy.sh              sam deploy, write site/config.js, sync site/ to S3
 src/                           Lambda handlers + shared.mjs (DynamoDB client, auth, metrics, broadcast)
 site/                          index.html + owner.js (owner), join.html + join.js (participant),
-                               api.js (fetch + retry + WebSocket), style.css
+                               api.js (fetch + retry + WebSocket), alerts.js + sw.js (alerts), style.css
 ```
 
 ## Deploying
