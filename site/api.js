@@ -15,12 +15,17 @@ async function api(method, path, { body, headers = {} } = {}) {
 }
 // Live updates: the WebSocket only says "changed"; the page re-fetches as usual.
 // Polling keeps running, so a blocked or dropped socket just means slower updates.
-function subscribe(queueId, onChange) {
+// onLive(true/false) runs as the socket connects and drops, e.g. to show a "Live" marker.
+function subscribe(queueId, onChange, onLive = () => {}) {
   if (!window.WS_URL) return;  // e.g. local deploys: no WebSocket API
   const connect = () => {
     const socket = new WebSocket(`${window.WS_URL}?queueId=${encodeURIComponent(queueId)}`);
+    socket.onopen = () => onLive(true);
     socket.onmessage = () => onChange();
-    socket.onclose = () => setTimeout(connect, 5000);  // reconnect after drops (phone sleep, Wi-Fi)
+    socket.onclose = () => {
+      onLive(false);
+      setTimeout(connect, 5000);  // reconnect after drops (phone sleep, Wi-Fi)
+    };
   };
   connect();
 }
