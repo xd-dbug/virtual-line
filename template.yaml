@@ -86,6 +86,7 @@ Resources:
                   - dynamodb:DeleteItem
                   - dynamodb:Query
                   - dynamodb:Scan   # closeExpired looks across all lines
+                  - dynamodb:ConditionCheckItem   # markDone's transaction checks META when nobody is waiting
                 Resource: !GetAtt QueueTable.Arn
               - Effect: Allow
                 Action: execute-api:ManageConnections
