@@ -3,6 +3,7 @@ const queueId = new URLSearchParams(location.search).get("q");
 const storageKey = `virtual-line:${queueId}`;
 let mine = JSON.parse(localStorage.getItem(storageKey) || "null");  // { ticket, entryToken } once joined
 let thanks = "";  // shown after "I'm done" until the page is reloaded
+let lastStage = null;  // "waiting" | "next" | "turn" at the last render; alerts fire when it changes
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,6 +23,9 @@ function render(queue) {
   const myTurn = !!mine && queue.nowServing === mine.ticket && !queue.servingDone;
   document.title = myTurn ? "It's your turn! · Join the line" : "Join the line";  // visible from another tab
   if (!mine) {
+    lastStage = null;
+    alerts.calm();
+    alerts.setIcon("");
     return show(queue.status === "open"
       ? { form: true, message: thanks }
       : { message: thanks || "This line is closed." });
@@ -41,6 +45,17 @@ function render(queue) {
     `${ahead} ahead of you`;
   $("leave").hidden = myTurn;   // waiting: you can leave
   $("done").hidden = !myTurn;   // being helped: you can finish
+  $("alerts").hidden = myTurn || alerts.ready();  // e.g. after a reload, sound needs a fresh tap
+
+  // Alert only when the line moves while you're watching, not on page load
+  const stage = myTurn ? "turn" : ahead === 0 ? "next" : "waiting";
+  if (lastStage && stage !== lastStage) {
+    if (stage === "turn") alerts.yourTurn(queue.name, mine.ticket);
+    if (stage === "next") alerts.youreNext(queue.name);
+  }
+  if (stage !== "turn") alerts.calm();
+  lastStage = stage;
+  alerts.setIcon(myTurn ? "!" : ahead + 1 > 99 ? "99+" : String(ahead + 1));  // your place in line
   $("ticket-view").classList.toggle("turn", myTurn);  // style.css makes this state stand out
   // Closing only stops new joins, so people already in line are told they still get served
   const closedNote =
@@ -58,6 +73,7 @@ async function refresh() {
 
 $("join-form").addEventListener("submit", async (event) => {
   event.preventDefault();  // stay on this page instead of a form navigation
+  alerts.unlock();  // this tap is what lets the page play sound and ask to notify later
   const button = $("join-form").querySelector("button");
   button.disabled = true;  // no double-joins
   const { status, data } = await api("POST", `/queues/${queueId}/join`, { body: { name: $("name").value } });
@@ -69,6 +85,11 @@ $("join-form").addEventListener("submit", async (event) => {
   mine = data;
   localStorage.setItem(storageKey, JSON.stringify(mine));
   refresh();
+});
+
+$("alerts").addEventListener("click", () => {
+  alerts.test();
+  $("alerts").hidden = true;  // the next render shows it again if notifications are still undecided
 });
 
 $("done").addEventListener("click", async () => {

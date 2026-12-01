@@ -87,8 +87,8 @@ button:hover:not(:disabled) { background: var(--ink); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Secondary actions: outlined, so Next/Join stay the obvious main button */
-#close, #leave { color: var(--olive); background: var(--panel); }
-#close:hover:not(:disabled), #leave:hover:not(:disabled) { background: var(--cream); }
+#close, #leave, #alerts { color: var(--olive); background: var(--panel); }
+#close:hover:not(:disabled), #leave:hover:not(:disabled), #alerts:hover:not(:disabled) { background: var(--cream); }
 
 :focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
 
