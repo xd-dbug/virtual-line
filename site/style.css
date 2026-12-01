@@ -50,6 +50,8 @@ h2 {
   background: var(--olive);
 }
 
+section > h2:first-child { margin-top: -1rem; }  /* a panel that opens with a bar: flush with its top */
+
 p { margin: 0.5rem 0; }
 
 #message:empty { display: none; }
@@ -87,17 +89,14 @@ button:hover:not(:disabled) { background: var(--ink); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Secondary actions: outlined, so Next/Join stay the obvious main button */
-#close, #leave, #alerts { color: var(--olive); background: var(--panel); }
-#close:hover:not(:disabled), #leave:hover:not(:disabled), #alerts:hover:not(:disabled) { background: var(--cream); }
+#close, #leave, #alerts, #copy { color: var(--olive); background: var(--panel); }
+#close:hover:not(:disabled), #leave:hover:not(:disabled), #alerts:hover:not(:disabled), #copy:hover:not(:disabled) { background: var(--cream); }
 
 :focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
 
 a { color: var(--slate); overflow-wrap: anywhere; }
 a:visited { color: var(--mauve); }
 a:hover { text-decoration: none; }
-
-/* ---------- Queue content ---------- */
-#serving { font-size: 1.5rem; }   /* owner view: reads as a line of text, not a headline */
 
 /* ---------- Participant ticket (join.html) ---------- */
 #line-info { margin-top: 0; }
@@ -194,19 +193,6 @@ a:hover { text-decoration: none; }
 #track .dot.gone { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
 #serving-line { margin: 0.25rem 0 0; font-size: 0.85rem; }  /* sits under the desk, as its caption */
 
-/* Motion, only for people who haven't asked their device to cut it down */
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes print {  /* the ticket feeds down out of a slot */
-    from { clip-path: inset(0 0 100% 0); transform: translateY(-1.5rem); }
-  }
-  #ticket-view.print { animation: print 0.8s cubic-bezier(0.3, 0.7, 0.3, 1); }
-  @keyframes bump { from { opacity: 0; transform: translateY(0.5em); } }
-  #status.bump { animation: bump 0.35s ease-out; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #track > span { transition: none; }
-}
-
 /* "It's your turn": the ticket panel flips to solid olive so it reads at a glance */
 #ticket-view.turn { color: var(--panel); background: var(--olive); }  /* white on olive: 5.6:1 */
 #ticket-view.turn #my-ticket { color: var(--panel); }
@@ -223,7 +209,6 @@ a:hover { text-decoration: none; }
 }
 
 /* "Punch the ticket" (game.js) */
-#game h2 { margin-top: -1rem; }  /* the bar sits flush with the top of the panel */
 #game-canvas {
   display: block;
   width: 100%;
@@ -236,18 +221,112 @@ a:hover { text-decoration: none; }
 #game-sound { color: var(--olive); background: var(--panel); }
 #game-sound:hover:not(:disabled) { background: var(--cream); }
 
+/* ---------- Home (index.html) ---------- */
+.lede { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: bold; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { position: relative; min-height: 2rem; padding: 0.4rem 0 0.4rem 3rem; counter-increment: step; }
+.steps li::before {  /* a numbered olive square */
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.4rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  font-weight: bold;
+  color: var(--panel);
+  background: var(--olive);
+}
+
+/* ---------- Owner (index.html?q=…) ---------- */
+#manage { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
+#manage > section { margin: 0; }
+/* Laptop or projector: QR on the left for the room to scan, the desk and the list on the right */
+@media (min-width: 56rem) {
+  body.managing { max-width: 64rem; }
+  #manage {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;  /* any spare height goes under the list, not between desk and list */
+    grid-template-areas: "join desk" "join line";
+    align-items: start;
+  }
+  #join #qr { width: min(100%, 24rem); }  /* a projector: as big as the column allows */
+  #desk { grid-area: desk; }
+  #join { grid-area: join; }
+  #line { grid-area: line; }
+}
+
+#serving-number { margin: 0; font-size: 4.5rem; font-weight: bold; line-height: 1.1; color: var(--olive); }
+#serving-name { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
+#next { margin-top: 1rem; min-height: 3.5rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin: 1rem 0 0; }
+.stats div { padding: 0.5rem 0.75rem; background: var(--cream); }
+.stats dt { font-size: 0.75rem; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
+.stats dd { margin: 0; font-size: 1.25rem; font-weight: bold; white-space: nowrap; }  /* "5m 12s" fits a phone-width tile */
+
+.line-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 1rem 0 0; }
+.line-status button { width: auto; min-height: 2.75rem; margin: 0; padding: 0.25rem 1rem; }
+#state { font-weight: bold; }
+#state::before {  /* a status dot: olive open, mauve closed, hollow ended */
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border: 2px solid var(--olive);
+  border-radius: 50%;
+  background: var(--olive);
+}
+#state[data-status="closed"]::before { border-color: var(--mauve); background: var(--mauve); }
+#state[data-status="ended"]::before { background: var(--panel); }
+
+#qr {
+  display: block;
+  width: min(100%, 16rem);  /* a phone: scannable, without pushing the list off screen */
+  height: auto;
+  margin: 0 auto 0.5rem;
+  image-rendering: pixelated;  /* scale up without blurring the squares */
+}
+.join-url { text-align: center; font-size: 1.125rem; }
+
 #waiting { margin: 0; padding: 0; list-style: none; }  /* rows already show the ticket number */
 #waiting li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.5rem 0;
   font-size: 1.125rem;
   border-bottom: 1px dotted var(--olive);
 }
 #waiting li:last-child { border-bottom: 0; }
+.ticket-chip {
+  min-width: 3rem;
+  padding: 0.1rem 0.4rem;
+  box-sizing: border-box;
+  font-size: 0.9rem;
+  font-weight: bold;
+  text-align: center;
+  color: var(--olive);
+  border: 2px solid var(--olive);
+}
+#waiting li:first-child .ticket-chip { color: var(--panel); background: var(--olive); }  /* up next */
+.who { flex: 1; overflow-wrap: anywhere; }
+.waited { font-size: 0.9rem; white-space: nowrap; }
+#empty { margin: 0; }
 
-#qr {
-  display: block;
-  width: min(100%, 20rem);
-  height: auto;
-  margin: 0 auto 0.5rem;
-  image-rendering: pixelated;  /* scale up without blurring the squares */
+/* ---------- Motion, only for people who haven't asked their device to cut it down ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes print {  /* the participant's ticket feeds down out of a slot */
+    from { clip-path: inset(0 0 100% 0); transform: translateY(-1.5rem); }
+  }
+  #ticket-view.print { animation: print 0.8s cubic-bezier(0.3, 0.7, 0.3, 1); }
+  @keyframes bump { from { opacity: 0; transform: translateY(0.5em); } }  /* a number or status changed */
+  #status.bump, #serving-number.bump { animation: bump 0.35s ease-out; }
+  @keyframes enter { from { opacity: 0; transform: translateX(-1rem); } }  /* someone joined while you watch */
+  #waiting li.enter { animation: enter 0.4s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #track > span { transition: none; }
 }

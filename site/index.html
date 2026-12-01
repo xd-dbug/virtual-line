@@ -18,24 +18,54 @@
     <h1 id="title">Virtual Line</h1>
     <p id="message"></p>
 
+    <!-- Home: what this is, then the form -->
+    <section id="intro" hidden>
+        <p class="lede">A line people can wait in from anywhere.</p>
+        <ol class="steps">
+            <li><b>Name your line.</b> You get a QR code and a link.</li>
+            <li><b>Put the QR code up.</b> People scan it, type a name, and get a ticket that updates live.</li>
+            <li><b>Press Next.</b> Their phone chimes when it's their turn.</li>
+        </ol>
+    </section>
+
     <form id="create-form" hidden>
         <label for="queue-name">Name your line</label>
         <input id="queue-name" maxlength="60" required placeholder="Office hours">
         <button type="submit">Create line</button>
     </form>
 
-    <section id="manage" hidden>
-        <img id="qr" alt="QR code to join this line">
-        <p>Status: <span id="status"></span></p>
-        <p>Now serving: <span id="serving"></span></p>
-        <p>Average wait: <span id="avg-wait"></span></p>
-        <button id="next" type="button" disabled>Next</button>
-        <button id="close" type="button">Close line</button>
-        <h2>Waiting (<span id="count">0</span>)</h2>
-        <ol id="waiting"></ol>
-        <p>Join link: <a id="join-link" target="_blank"></a></p>
-        <p><a id="new-line" href="./">Start another line</a></p>
-    </section>
+    <!-- Managing a line: two columns on a laptop or projector (QR on the left), one column on a phone -->
+    <div id="manage" hidden>
+        <section id="desk">
+            <p class="ticket-head"><span>Now serving</span> <span id="live" hidden>Live</span></p>
+            <p id="serving-number"></p>
+            <p id="serving-name"></p>
+            <button id="next" type="button" disabled>Next</button>
+            <dl class="stats">
+                <div><dt>Waiting</dt><dd id="count">0</dd></div>
+                <div><dt>Avg wait</dt><dd id="avg-wait"></dd></div>
+                <div><dt>Per person</dt><dd id="per-person"></dd></div>
+            </dl>
+            <p class="line-status">
+                <span id="state"></span>
+                <button id="close" type="button">Close line</button>
+                <a id="new-line" href="./">Start another line</a>
+            </p>
+        </section>
+
+        <section id="join">
+            <h2>Scan to join</h2>
+            <img id="qr" alt="QR code to join this line">
+            <p class="join-url"><a id="join-link" target="_blank"></a></p>
+            <button id="copy" type="button">Copy link</button>
+        </section>
+
+        <section id="line">
+            <h2>Waiting</h2>
+            <ol id="waiting"></ol>
+            <p id="empty" hidden>Nobody's waiting yet. Share the QR code or the link.</p>
+        </section>
+    </div>
 </body>
 
 </html>
