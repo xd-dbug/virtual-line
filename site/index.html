@@ -18,21 +18,45 @@
     <h1 id="title">Virtual Line</h1>
     <p id="message"></p>
 
-    <!-- Home: what this is, then the form -->
+    <!-- Home, first visit: what this is, then the form -->
     <section id="intro" hidden>
         <p class="lede">A line people can wait in from anywhere.</p>
         <ol class="steps">
-            <li><b>Name your line.</b> You get a QR code and a link.</li>
+            <li><b>Name your line.</b> You get a QR code that stays the same for every line you open.</li>
             <li><b>Put the QR code up.</b> People scan it, type a name, and get a ticket that updates live.</li>
             <li><b>Press Next.</b> Their phone chimes when it's their turn.</li>
         </ol>
     </section>
 
+    <!-- Home, once this device has a host link: the line open on it now, if any -->
+    <section id="current" hidden>
+        <p class="ticket-head"><span>Open on your QR code</span></p>
+        <p id="current-name"></p>
+        <p id="current-state"></p>
+        <button id="manage-current" type="button">Manage this line</button>
+    </section>
+
     <form id="create-form" hidden>
-        <label for="queue-name">Name your line</label>
+        <label for="queue-name" id="create-label">Name your line</label>
+        <p id="create-note"></p>
         <input id="queue-name" maxlength="60" required placeholder="Office hours">
-        <button type="submit">Create line</button>
+        <button id="create" type="submit">Create line</button>
     </form>
+
+    <section id="host-link" hidden>
+        <h2>Your QR code</h2>
+        <img id="host-qr" class="qr" alt="Your QR code: it opens whichever line you have open">
+        <p>It's the same for every line you open, so you can print it or keep it on a slide.</p>
+        <p class="join-url"><a id="host-join-link" target="_blank"></a></p>
+        <button id="copy-host-join" class="secondary" type="button">Copy link</button>
+    </section>
+
+    <section id="host-key" hidden>
+        <h2>Use it on another device</h2>
+        <p>Open your private host link on another laptop or phone to run your lines from there too.
+            Anyone who has it can run lines on your QR code, so keep it to yourself.</p>
+        <button id="copy-host-key" class="secondary" type="button">Copy private host link</button>
+    </section>
 
     <!-- Managing a line: two columns on a laptop or projector (QR on the left), one column on a phone -->
     <div id="manage" hidden>
@@ -55,9 +79,10 @@
 
         <section id="join">
             <h2>Scan to join</h2>
-            <img id="qr" alt="QR code to join this line">
+            <img id="qr" class="qr" alt="QR code to join this line">
+            <p id="qr-note" hidden>Your QR code: the same for every line you open.</p>
             <p class="join-url"><a id="join-link" target="_blank"></a></p>
-            <button id="copy" type="button">Copy link</button>
+            <button id="copy" class="secondary" type="button">Copy link</button>
         </section>
 
         <section id="line">

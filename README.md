@@ -8,7 +8,7 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 
 ## How it works
 
-| Owner (`/`) | Participant (`join.html?q={id}`, from the QR) |
+| Owner (`/`) | Participant (`join.html?h={hostId}` or `join.html?q={id}`, from the QR) |
 |---|---|
 | The home page explains the three steps; create a line and get a QR code, join link and **Copy link** | See how many are waiting and the estimated wait, enter a name, and get a ticket number |
 | On a laptop or projector: the QR code on the left, and on the right who's being served, a **Next** button that names who it calls, waiting count, average wait and time per person, then the list of names with how long each has waited (people who join slide in) | See "N ahead of you" and about how long to go, then "You're next!", then **"It's your turn!"**, on a ticket stub that prints out when you join. A track shows the line: a dot for each person ahead, sliding to the front as they're called |
@@ -21,7 +21,9 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 
 **Wait estimate:** `avgServeSeconds` is how long each person has taken at the front, averaged over the last 5 handoffs. A gap starts once the next person could have been called (the one before was called and they had joined), so time with nobody waiting doesn't count. The page shows (people ahead + ½) × that, since whoever is at the front is about halfway done on average.
 
-There are no accounts. Creating a line returns a random **owner token**, and joining returns a random **entry token**. Each stays in that browser's `localStorage` and is sent as a header to prove who you are.
+**Host links (one QR code for every line):** the first line you create on a device also creates a **host**: a permanent join link, `join.html?h={hostId}`, that always opens whichever line you have open. Print the QR code once and reuse it. Opening a new line on your link ends the one before it, and anyone whose page is still on the old line is moved to the new one by itself. While a line is open on your link, the home page offers a separate one-off line with its own QR code instead (say, a second "Printer" line). To run your lines from another device, copy your **private host link** (`/#host={id}&key={hostToken}`) and open it there.
+
+There are no passwords. Creating a host returns a random **host token**, creating a line returns a random **owner token**, and joining returns a random **entry token**. Each stays in that browser's `localStorage` and is sent as a header to prove who you are. A device with the host token can get the owner token of the line open on its link, which is how a second device manages it.
 
 ## Architecture
 
@@ -52,7 +54,8 @@ Everything for a line lives in one partition, so one Query returns the line, its
 
 | PK | SK | Attributes |
 |---|---|---|
-| `QUEUE#{id}` | `META` | name, ownerToken, status (`open`/`closed`/`ended`), closesAt, endedAt, nextTicket, nowServing |
+| `HOST#{id}` | `META` | hostToken, queueId (the line its link points at), createdAt; no ttl: the link is permanent |
+| `QUEUE#{id}` | `META` | name, ownerToken, status (`open`/`closed`/`ended`), closesAt, endedAt, nextTicket, nowServing, hostId (if opened on a host link) |
 | `QUEUE#{id}` | `TICKET#000042` | ticket, name, status (`waiting`/`served`/`done`/`left`), entryToken, joinedAt, servedAt, doneAt, ttl (24 h) |
 | `QUEUE#{id}` | `CONN#{connectionId}` | ttl (2 h) |
 | `CONN#{connectionId}` | `META` | queueId (reverse lookup for `$disconnect`), ttl |
@@ -63,8 +66,10 @@ Ticket numbers are zero-padded so DynamoDB's string sort matches numeric order.
 
 | Method & path | Auth | Body | Result |
 |---|---|---|---|
-| `POST /queues` | none | `{name}` (1–60 chars) | `201 {id, ownerToken, name, closesAt}` (ends after 8 h) |
-| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}], avgServeSeconds}`; with the owner token, also each waiting person's `name` and `joinedAt`, plus `servingName` and `avgWaitSeconds` |
+| `POST /hosts` | none | | `201 {id, hostToken}` |
+| `GET /hosts/{id}` | optional `x-host-token` | | `200 {id, queueId, name, status}`: `queueId` is the open line or `null`; `name`/`status` are the latest line's. With the host token, also that line's `ownerToken` · `404` unknown |
+| `POST /queues` | none, or `x-host-token` with `hostId` | `{name, hostId?}` (name 1–60 chars) | `201 {id, ownerToken, name, closesAt, hostId?}` (ends after 8 h) · `403` wrong host token · `409` the link changed meanwhile |
+| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}], avgServeSeconds}`; with the owner token, also each waiting person's `name` and `joinedAt`, plus `servingName`, `avgWaitSeconds` and `hostId` |
 | `POST /queues/{id}/join` | none | `{name}` (1–40 chars) | `201 {ticket, entryToken}` · `404` unknown · `409` closed |
 | `POST /queues/{id}/leave` | `x-entry-token` | `{ticket}` | `200` · `403` wrong token or no longer waiting |
 | `POST /queues/{id}/next` | `x-owner-token` | `{from}`: the `nowServing` on screen | `200 {nowServing, name}` · `409` nobody waiting / line already moved |
@@ -83,11 +88,13 @@ WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, ne
   - Either both writes apply or neither does.
 - **Leave** is one conditional update: the entry token must match and the ticket must still be waiting.
 - **Done** is one transaction: the entry token must match, the ticket must still be `served`, and `nowServing` must still be that ticket. If anyone is waiting, the same transaction calls them up using the same two conditional writes as Next, so a participant pressing Done and the owner pressing Next at the same moment can't skip anyone.
+- **One line per host link:** opening a line on a link is one `TransactWriteItems`: create the line, point the link at it (on the condition that it still points where the handler read it), and end the line it pointed at before. Two devices opening a line at the same moment get one `201` and one `409`, and the loser leaves nothing behind.
 - **Lines auto-end:** a scheduled Lambda scans for open or closed lines past `closesAt` and ends each with a conditional update, so it never double-counts a line the owner just ended. Each line it ends gets a broadcast, so open pages show it right away.
 
 ## Security notes
 
-- Tokens are 192 random bits. Owner tokens are compared with `crypto.timingSafeEqual`.
+- Tokens are 192 random bits. Owner and host tokens are compared with `crypto.timingSafeEqual`.
+- The private host link carries its key in the URL `#fragment`, which browsers never send to a server. The page checks that the key works, saves it, and wipes it from the address bar and history, so a link cut short in copying can't replace a working one.
 - Responses are built from explicit allowlists, so tokens never leave the server. Names go only to the owner.
 - Every value from the API is written to the page with `textContent`, never `innerHTML`.
 - CORS allows `*`, which is safe here because auth uses custom headers, not cookies.
@@ -104,7 +111,7 @@ WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, ne
 
 ## Observability
 
-Handlers write CloudWatch **Embedded Metric Format** lines to stdout: `QueuesCreated`, `Joins`, `Leaves`, `Served`, `SelfDone`, `WaitSeconds`, `QueuesEnded` and `QueuesAutoEnded`, in namespace `VirtualLine`. The `virtual-line` CloudWatch dashboard, defined in the template, charts them alongside API request and error counts and Lambda throttles.
+Handlers write CloudWatch **Embedded Metric Format** lines to stdout: `QueuesCreated`, `Joins`, `Leaves`, `Served`, `SelfDone`, `WaitSeconds`, `QueuesEnded`, `QueuesAutoEnded` and `HostsCreated`, in namespace `VirtualLine`. The `virtual-line` CloudWatch dashboard, defined in the template, charts them alongside API request and error counts and Lambda throttles.
 
 ## Project layout
 

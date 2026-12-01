@@ -1,7 +1,10 @@
-// Participant page: join.html?q={queueId}
-const queueId = new URLSearchParams(location.search).get("q");
-const storageKey = `virtual-line:${queueId}`;
-let mine = JSON.parse(localStorage.getItem(storageKey) || "null");  // { ticket, entryToken, startAhead } once joined
+// Participant page: join.html?q={queueId} for one line, or join.html?h={hostId} for a host's permanent link,
+// which opens whatever line that host has open now
+const params = new URLSearchParams(location.search);
+const hostId = params.get("h");
+let queueId = params.get("q");  // for an h link, set once the host is looked up
+let storageKey, mine;           // set by start(); mine is { ticket, entryToken, startAhead } once joined
+let hostWatch = null;           // h links: the timer checking for the host's next line
 let thanks = "";  // shown after "I'm done" until the page is reloaded
 let lastStage = null;  // "waiting" | "next" | "turn" at the last render; alerts fire when it changes
 let lastQueue = null;  // the last state shown, so the page can re-render without waiting for a poll
@@ -69,6 +72,17 @@ const closedNote = (queue, myTurn) =>
   myTurn ? "This line is now closed to new people." :
   "This line is now closed to new people. You keep your place.";
 
+// h links: check the host now and every 5 s, and reload into its next line as soon as one opens
+function watchHost() {
+  if (!hostId || hostWatch) return;
+  const check = async () => {
+    const { status, data } = await api("GET", `/hosts/${encodeURIComponent(hostId)}`);
+    if (status === 200 && data.queueId && data.queueId !== queueId) location.reload();
+  };
+  check();
+  hostWatch = setInterval(check, 5000);
+}
+
 function renderNotInLine(queue) {
   alerts.setIcon("");
   game.show(false);
@@ -78,7 +92,9 @@ function renderNotInLine(queue) {
     `${count} ${count === 1 ? "person" : "people"} waiting${eta ? ` · ${eta} wait` : ""}`;
   show(queue.status === "open"
     ? { form: true, message: thanks }
-    : { message: thanks || (queue.status === "ended" ? "This line has ended." : "This line is closed.") });
+    : { message: thanks || (queue.status !== "ended" ? "This line is closed." :
+        hostId ? "This line has ended. This page will open the next one by itself." : "This line has ended.") });
+  if (queue.status === "ended") watchHost();
 }
 
 function renderTicket(queue, stage) {
@@ -192,6 +208,23 @@ $("ticket-view").addEventListener("animationend", (event) => {
   if (event.target === event.currentTarget) event.currentTarget.classList.remove("print");  // not on every re-show
 });
 
-refresh();
-setInterval(refresh, 3000);
-subscribe(queueId, refresh, (live) => { $("live").hidden = !live; });  // "Live": pushes are arriving
+async function start() {
+  if (hostId) {
+    const { status, data } = await api("GET", `/hosts/${encodeURIComponent(hostId)}`);
+    if (status === 404) return show({ message: "This link doesn't exist. Check the link or QR code." });
+    if (status !== 200) return setTimeout(start, 3000);
+    if (!data.queueId) {  // nothing open on this link right now
+      $("queue-name").textContent = data.name ?? "Virtual Line";
+      show({ message: `${data.name ? `${data.name} isn't` : "No line is"} open right now. This page will update by itself when it opens.` });
+      return watchHost();
+    }
+    queueId = data.queueId;
+  }
+  storageKey = `virtual-line:${queueId}`;
+  mine = JSON.parse(localStorage.getItem(storageKey) || "null");
+  refresh();
+  setInterval(refresh, 3000);
+  subscribe(queueId, refresh, (live) => { $("live").hidden = !live; });  // "Live": pushes are arriving
+}
+
+start();
