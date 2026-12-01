@@ -38,7 +38,12 @@ function render(queue) {
   $("leave").hidden = myTurn;
   $("ticket-view").classList.toggle("turn", myTurn);  // style.css makes this state stand out
   document.title = myTurn ? "It's your turn! · Join the line" : "Join the line";  // visible from another tab
-  show({ ticket: true });
+  // Closing only stops new joins, so people already in line are told they still get served
+  const closedNote =
+    queue.status === "open" ? "" :
+    myTurn ? "This line is now closed to new people." :
+    "This line is now closed to new people. You keep your place.";
+  show({ ticket: true, message: closedNote });
 }
 
 async function refresh() {
