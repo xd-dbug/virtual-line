@@ -11,6 +11,7 @@ export const handler = async (event) => {
 
   const { meta, tickets } = await loadQueue(id);
   if (!meta) return json(404, { error: "Queue not found" });
+  if (meta.status === "ended") return json(409, { error: "This line has ended" });
   if (meta.nowServing !== ticket) return json(409, { error: "It isn't your turn right now" });
   const [next] = waitingTickets(meta, tickets);
 

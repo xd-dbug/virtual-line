@@ -6,6 +6,7 @@ export const handler = async (event) => {
     const { meta, tickets } = await loadQueue(id);
     if (!meta) return json(404, { error: "Queue not found" });
     if (!isOwner(meta, event)) return json(403, { error: "Only the owner can call next" });
+    if (meta.status === "ended") return json(409, { error: "This line has ended" });
     // The nowServing the owner's screen showed; a stale second click won't match
     const from = parseBody(event)?.from;
     if (!Number.isInteger(from)) return json(400, { error: "from (the nowServing you see) is required" });

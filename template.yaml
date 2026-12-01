@@ -184,7 +184,20 @@ Resources:
             Method: POST
             Path: /queues/{id}/close
 
-  # EventBridge rule runs this every 15 minutes to close lines past closesAt
+  EndQueueFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: endQueue.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        End:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues/{id}/end
+
+  # EventBridge rule runs this every 15 minutes to end lines past closesAt
   CloseExpiredFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -213,7 +226,8 @@ Resources:
                   ["VirtualLine", "Leaves", "Service", "virtual-line"],
                   ["VirtualLine", "SelfDone", "Service", "virtual-line"],
                   ["VirtualLine", "QueuesCreated", "Service", "virtual-line"],
-                  ["VirtualLine", "QueuesAutoClosed", "Service", "virtual-line"] ] } },
+                  ["VirtualLine", "QueuesEnded", "Service", "virtual-line"],
+                  ["VirtualLine", "QueuesAutoEnded", "Service", "virtual-line"] ] } },
             { "type": "metric", "x": 12, "y": 0, "width": 12, "height": 6,
               "properties": { "title": "Wait time, join to called (seconds)", "region": "${AWS::Region}", "period": 300,
                 "metrics": [
