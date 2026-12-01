@@ -89,8 +89,8 @@ button:hover:not(:disabled) { background: var(--ink); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Secondary actions: outlined, so Next/Join stay the obvious main button */
-#close, #leave, #alerts, #copy { color: var(--olive); background: var(--panel); }
-#close:hover:not(:disabled), #leave:hover:not(:disabled), #alerts:hover:not(:disabled), #copy:hover:not(:disabled) { background: var(--cream); }
+#close, #leave, #alerts, .secondary { color: var(--olive); background: var(--panel); }
+#close:hover:not(:disabled), #leave:hover:not(:disabled), #alerts:hover:not(:disabled), .secondary:hover:not(:disabled) { background: var(--cream); }
 
 :focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
 
@@ -239,6 +239,12 @@ a:hover { text-decoration: none; }
   background: var(--olive);
 }
 
+/* Home with a host link: the line open on your QR code */
+#current-name { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: bold; overflow-wrap: anywhere; }
+#current-state { margin: 0; }
+#create-note { margin: 0.25rem 0 0; }
+#create-note:empty { display: none; }
+
 /* ---------- Owner (index.html?q=…) ---------- */
 #manage { display: grid; gap: var(--gap); margin-bottom: var(--gap); }
 #manage > section { margin: 0; }
@@ -251,7 +257,7 @@ a:hover { text-decoration: none; }
     grid-template-areas: "join desk" "join line";
     align-items: start;
   }
-  #join #qr { width: min(100%, 24rem); }  /* a projector: as big as the column allows */
+  #join .qr { width: min(100%, 24rem); }  /* a projector: as big as the column allows */
   #desk { grid-area: desk; }
   #join { grid-area: join; }
   #line { grid-area: line; }
@@ -282,14 +288,17 @@ a:hover { text-decoration: none; }
 #state[data-status="closed"]::before { border-color: var(--mauve); background: var(--mauve); }
 #state[data-status="ended"]::before { background: var(--panel); }
 
-#qr {
+.qr {
   display: block;
   width: min(100%, 16rem);  /* a phone: scannable, without pushing the list off screen */
   height: auto;
+  aspect-ratio: 1;          /* holds its space until the image is drawn, so nothing jumps */
   margin: 0 auto 0.5rem;
   image-rendering: pixelated;  /* scale up without blurring the squares */
 }
+.qr:not([src]) { visibility: hidden; }  /* no broken-image icon while the line loads */
 .join-url { text-align: center; font-size: 1.125rem; }
+#qr-note { margin: 0; text-align: center; font-size: 0.9rem; }
 
 #waiting { margin: 0; padding: 0; list-style: none; }  /* rows already show the ticket number */
 #waiting li {

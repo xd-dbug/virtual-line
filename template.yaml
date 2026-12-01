@@ -57,7 +57,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins: ["*"]      # no cookies; auth is a token in a custom header
         AllowMethods: [GET, POST]
-        AllowHeaders: [content-type, x-owner-token, x-entry-token]
+        AllowHeaders: [content-type, x-owner-token, x-entry-token, x-host-token]
         MaxAge: 600
 
   # One role shared by every HTTP Lambda: table access + permission to push to WebSocket clients
@@ -105,6 +105,33 @@ Resources:
             ApiId: !Ref HttpApi
             Method: POST
             Path: /queues
+
+  # Hosts: one permanent join link per owner (join.html?h={id}) that points at their current line
+  CreateHostFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: createHost.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        CreateHost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /hosts
+
+  GetHostFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: getHost.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        GetHost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /hosts/{id}
 
   GetQueueFunction:
     Type: AWS::Serverless::Function

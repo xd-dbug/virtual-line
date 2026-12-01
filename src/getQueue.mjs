@@ -33,6 +33,7 @@ export const handler = async (event) => {
     servingDone: serving?.status === "done",  // they pressed "I'm done" and nobody was waiting to call up
     waiting,
     avgServeSeconds,  // no names or tokens in it, so everyone gets it
-    ...(owner && { servingName: serving?.name ?? null, avgWaitSeconds }),
+    // hostId: the line is on the owner's permanent link, so the owner page shows that link's QR code
+    ...(owner && { servingName: serving?.name ?? null, avgWaitSeconds, hostId: meta.hostId ?? null }),
   });
 };

@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, QueryCommand, DeleteCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, QueryCommand, DeleteCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 
 
 // Created once per Lambda container, reused across invocations
@@ -72,11 +72,20 @@ export const callNextItems = (id, from, next) => [
 ];
 
 // Constant-time compare, so response timing can't reveal how much of a guess was right
-export const isOwner = (meta, event) => {
-  const given = Buffer.from(event.headers?.["x-owner-token"] ?? "");
-  const real = Buffer.from(meta.ownerToken);
-  return given.length === real.length && timingSafeEqual(given, real);
+const sameToken = (given = "", real) => {
+  const a = Buffer.from(given);
+  const b = Buffer.from(real);
+  return a.length === b.length && timingSafeEqual(a, b);
 };
+export const isOwner = (meta, event) => sameToken(event.headers?.["x-owner-token"], meta.ownerToken);
+export const isHost = (host, event) => sameToken(event.headers?.["x-host-token"], host.hostToken);
+
+// A host is a permanent join link (join.html?h={id}) that points at whichever line its owner has open
+export const loadHost = async (id) => (await ddb.send(new GetCommand({
+  TableName: TABLE,
+  Key: { PK: `HOST#${id}`, SK: "META" },
+  ConsistentRead: true,
+}))).Item;
 
 // CloudWatch Embedded Metric Format: one JSON log line becomes a custom metric (no API call).
 // process.stdout.write, not console.log, so Lambda doesn't prefix the line and break the JSON.
