@@ -7,7 +7,7 @@ export const handler = async (event) => {
 
   const owner = isOwner(meta, event);
   const waiting = waitingTickets(meta, tickets).map((t) =>
-    owner ? { ticket: t.ticket, name: t.name } : { ticket: t.ticket });
+    owner ? { ticket: t.ticket, name: t.name, joinedAt: t.joinedAt } : { ticket: t.ticket });
   const serving = tickets.find((t) => t.ticket === meta.nowServing);
 
   // Average time from joining to being called, over everyone served so far

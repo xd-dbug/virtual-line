@@ -10,8 +10,8 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 
 | Owner (`/`) | Participant (`join.html?q={id}`, from the QR) |
 |---|---|
-| Create a line and get a QR code and join link | See how many are waiting and the estimated wait, enter a name, and get a ticket number |
-| See who's waiting (names), who's being served, average wait | See "N ahead of you" and about how long to go, then "You're next!", then **"It's your turn!"**, on a ticket stub that prints out when you join. A track shows the line: a dot for each person ahead, sliding to the front as they're called |
+| The home page explains the three steps; create a line and get a QR code, join link and **Copy link** | See how many are waiting and the estimated wait, enter a name, and get a ticket number |
+| On a laptop or projector: the QR code on the left, and on the right who's being served, a **Next** button that names who it calls, waiting count, average wait and time per person, then the list of names with how long each has waited (people who join slide in) | See "N ahead of you" and about how long to go, then "You're next!", then **"It's your turn!"**, on a ticket stub that prints out when you join. A track shows the line: a dot for each person ahead, sliding to the front as they're called |
 | **Next** calls the next person (skips anyone who left) | **Leave** at any time; your place survives a refresh |
 | | **I'm done** when it's your turn calls the next person up |
 | | A chime, vibration and notification when you're next and when it's your turn; the tab icon shows your place |
@@ -64,7 +64,7 @@ Ticket numbers are zero-padded so DynamoDB's string sort matches numeric order.
 | Method & path | Auth | Body | Result |
 |---|---|---|---|
 | `POST /queues` | none | `{name}` (1–60 chars) | `201 {id, ownerToken, name, closesAt}` (ends after 8 h) |
-| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}], avgServeSeconds}`; with the owner token, also names, `servingName`, `avgWaitSeconds` |
+| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}], avgServeSeconds}`; with the owner token, also each waiting person's `name` and `joinedAt`, plus `servingName` and `avgWaitSeconds` |
 | `POST /queues/{id}/join` | none | `{name}` (1–40 chars) | `201 {ticket, entryToken}` · `404` unknown · `409` closed |
 | `POST /queues/{id}/leave` | `x-entry-token` | `{ticket}` | `200` · `403` wrong token or no longer waiting |
 | `POST /queues/{id}/next` | `x-owner-token` | `{from}`: the `nowServing` on screen | `200 {nowServing, name}` · `409` nobody waiting / line already moved |
