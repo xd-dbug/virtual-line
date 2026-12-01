@@ -115,6 +115,20 @@ a:hover { text-decoration: none; }
   background: var(--panel);  /* inverted strip: ink on white (8:1), the brightest thing on the olive panel */
 }
 
+/* "Punch the ticket" (game.js) */
+#game h2 { margin-top: -1rem; }  /* the bar sits flush with the top of the panel */
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 18rem;
+  touch-action: manipulation;  /* quick taps never zoom the page */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+#game-sound { color: var(--olive); background: var(--panel); }
+#game-sound:hover:not(:disabled) { background: var(--cream); }
+
 #waiting { margin: 0; padding: 0; list-style: none; }  /* rows already show the ticket number */
 #waiting li {
   padding: 0.5rem 0;

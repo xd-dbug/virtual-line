@@ -4,6 +4,7 @@ const storageKey = `virtual-line:${queueId}`;
 let mine = JSON.parse(localStorage.getItem(storageKey) || "null");  // { ticket, entryToken } once joined
 let thanks = "";  // shown after "I'm done" until the page is reloaded
 let lastStage = null;  // "waiting" | "next" | "turn" at the last render; alerts fire when it changes
+let lastQueue = null;  // the last state shown, so the page can re-render without waiting for a poll
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,6 +52,7 @@ const closedNote = (queue, myTurn) =>
 
 function renderNotInLine(queue) {
   alerts.setIcon("");
+  game.show(false);
   show(queue.status === "open"
     ? { form: true, message: thanks }
     : { message: thanks || (queue.status === "ended" ? "This line has ended." : "This line is closed.") });
@@ -69,11 +71,13 @@ function renderTicket(queue, stage) {
   $("done").hidden = !myTurn;   // being helped: you can finish
   $("alerts").hidden = myTurn || alerts.ready();  // e.g. after a reload, sound needs a fresh tap
   $("ticket-view").classList.toggle("turn", myTurn);  // style.css makes this state stand out
+  game.show(!myTurn);  // something to do while waiting; gone the moment it's your turn
   alerts.setIcon(myTurn ? "!" : ahead + 1 > 99 ? "99+" : String(ahead + 1));  // your place in line
   show({ ticket: true, message: closedNote(queue, myTurn) });
 }
 
 function render(queue) {
+  lastQueue = queue;
   $("queue-name").textContent = queue.name;
   const stage = stageOf(queue);
   document.title = stage === "turn" ? "It's your turn! · Join the line" : "Join the line";  // visible from another tab
@@ -135,6 +139,10 @@ $("leave").addEventListener("click", async () => {
   forget();
   refresh();
 });
+
+// Sound just unlocked (say, by starting the game) or notifications decided: update the buttons now.
+// Waiting for the next poll would shift the game panel up mid-game when "Turn on" disappears.
+alerts.whenReadyChanges(() => lastQueue && render(lastQueue));
 
 refresh();
 setInterval(refresh, 3000);
