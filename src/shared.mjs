@@ -46,6 +46,31 @@ export const loadQueue = async (id) => {
 export const waitingTickets = (meta, tickets) =>
   tickets.filter((t) => t.status === "waiting" && t.ticket > meta.nowServing);
 
+// The two writes that call `next` up while the line is on ticket `from`. Both are conditional, and
+// they go in one transaction, so a stale or overlapping request (double-click, second tab, someone
+// leaving at that moment) changes nothing.
+export const callNextItems = (id, from, next) => [
+  {
+    Update: {
+      TableName: TABLE,
+      Key: { PK: `QUEUE#${id}`, SK: "META" },
+      UpdateExpression: "SET nowServing = :next",
+      ConditionExpression: "nowServing = :current",  // nobody moved the line since we read it
+      ExpressionAttributeValues: { ":next": next.ticket, ":current": from },
+    },
+  },
+  {
+    Update: {
+      TableName: TABLE,
+      Key: { PK: `QUEUE#${id}`, SK: ticketKey(next.ticket) },
+      UpdateExpression: "SET #status = :served, servedAt = :now",
+      ConditionExpression: "#status = :waiting",  // they haven't just left
+      ExpressionAttributeNames: { "#status": "status" },
+      ExpressionAttributeValues: { ":served": "served", ":waiting": "waiting", ":now": new Date().toISOString() },
+    },
+  },
+];
+
 // Constant-time compare, so response timing can't reveal how much of a guess was right
 export const isOwner = (meta, event) => {
   const given = Buffer.from(event.headers?.["x-owner-token"] ?? "");

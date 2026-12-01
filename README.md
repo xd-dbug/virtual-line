@@ -13,6 +13,7 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 | Create a line and get a QR code and join link | Enter a name and get a ticket number |
 | See who's waiting (names), who's being served, average wait | See "N ahead of you", "You're next!", then **"It's your turn!"** |
 | **Next** calls the next person (skips anyone who left) | **Leave** at any time; your place survives a refresh |
+| | **I'm done** when it's your turn calls the next person up |
 | **Close** stops new joins; Next still serves the line | Updates arrive live; no refresh needed, including "line closed" |
 
 There are no accounts. Creating a line returns a random **owner token**, and joining returns a random **entry token**. Each stays in that browser's `localStorage` and is sent as a header to prove who you are.
@@ -47,7 +48,7 @@ Everything for a line lives in one partition, so one Query returns the line, its
 | PK | SK | Attributes |
 |---|---|---|
 | `QUEUE#{id}` | `META` | name, ownerToken, status (`open`/`closed`), closesAt, nextTicket, nowServing |
-| `QUEUE#{id}` | `TICKET#000042` | ticket, name, status (`waiting`/`served`/`left`), entryToken, joinedAt, servedAt, ttl (24 h) |
+| `QUEUE#{id}` | `TICKET#000042` | ticket, name, status (`waiting`/`served`/`done`/`left`), entryToken, joinedAt, servedAt, doneAt, ttl (24 h) |
 | `QUEUE#{id}` | `CONN#{connectionId}` | ttl (2 h) |
 | `CONN#{connectionId}` | `META` | queueId (reverse lookup for `$disconnect`), ttl |
 
@@ -58,13 +59,14 @@ Ticket numbers are zero-padded so DynamoDB's string sort matches numeric order.
 | Method & path | Auth | Body | Result |
 |---|---|---|---|
 | `POST /queues` | none | `{name}` (1–60 chars) | `201 {id, ownerToken, name, closesAt}` (closes after 8 h) |
-| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, waiting:[{ticket}]}`; with the owner token, also names, `servingName`, `avgWaitSeconds` |
+| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}]}`; with the owner token, also names, `servingName`, `avgWaitSeconds` |
 | `POST /queues/{id}/join` | none | `{name}` (1–40 chars) | `201 {ticket, entryToken}` · `404` unknown · `409` closed |
 | `POST /queues/{id}/leave` | `x-entry-token` | `{ticket}` | `200` · `403` wrong token or no longer waiting |
 | `POST /queues/{id}/next` | `x-owner-token` | `{from}`: the `nowServing` on screen | `200 {nowServing, name}` · `409` nobody waiting / line already moved |
+| `POST /queues/{id}/done` | `x-entry-token` | `{ticket}`: must be `nowServing` | `200 {ticket, status: "done", nowServing}` · `403` wrong token or already done · `409` not your turn / line just changed |
 | `POST /queues/{id}/close` | `x-owner-token` | | `200 {status: "closed"}` |
 
-WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, next and close (including scheduled auto-closes), the server pushes `{"type":"changed"}`, and pages re-fetch with `GET`.
+WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, next, done and close (including scheduled auto-closes), the server pushes `{"type":"changed"}`, and pages re-fetch with `GET`.
 
 ## Correctness under concurrency
 
@@ -74,6 +76,7 @@ WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, ne
   - The write is a `TransactWriteItems` with two conditions: `nowServing` is unchanged (catching overlapping requests), and the ticket is still `waiting` (catching someone leaving mid-Next).
   - Either both writes apply or neither does.
 - **Leave** is one conditional update: the entry token must match and the ticket must still be waiting.
+- **Done** is one transaction: the entry token must match, the ticket must still be `served`, and `nowServing` must still be that ticket. If anyone is waiting, the same transaction calls them up using the same two conditional writes as Next, so a participant pressing Done and the owner pressing Next at the same moment can't skip anyone.
 - **Lines auto-close:** a scheduled Lambda scans for open lines past `closesAt` and closes each with a conditional update, so it never fights an owner who just closed it. Each line it closes gets a broadcast, so open pages show it right away.
 
 ## Security notes
@@ -93,7 +96,7 @@ WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, ne
 
 ## Observability
 
-Handlers write CloudWatch **Embedded Metric Format** lines to stdout: `QueuesCreated`, `Joins`, `Leaves`, `Served`, `WaitSeconds` and `QueuesAutoClosed`, in namespace `VirtualLine`. The `virtual-line` CloudWatch dashboard, defined in the template, charts them alongside API request and error counts and Lambda throttles.
+Handlers write CloudWatch **Embedded Metric Format** lines to stdout: `QueuesCreated`, `Joins`, `Leaves`, `Served`, `SelfDone`, `WaitSeconds` and `QueuesAutoClosed`, in namespace `VirtualLine`. The `virtual-line` CloudWatch dashboard, defined in the template, charts them alongside API request and error counts and Lambda throttles.
 
 ## Project layout
 

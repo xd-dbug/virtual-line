@@ -1,5 +1,5 @@
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, json, parseBody, loadQueue, isOwner, waitingTickets, ticketKey, metric, broadcast } from "./shared.mjs";
+import { ddb, json, parseBody, loadQueue, isOwner, waitingTickets, callNextItems, metric, broadcast } from "./shared.mjs";
 
 export const handler = async (event) => {
     const { id } = event.pathParameters;
@@ -15,33 +15,7 @@ export const handler = async (event) => {
 
     try {
         // Both writes happen together or not at all
-        await ddb.send(new TransactWriteCommand({
-            TransactItems: [
-                {
-                    Update: {
-                        TableName: TABLE,
-                        Key: { PK: `QUEUE#${id}`, SK: "META" },
-                        UpdateExpression: "SET nowServing = :next",
-                        ConditionExpression: "nowServing = :current",  // nobody moved the line since we read it
-                        ExpressionAttributeValues: { ":next": next.ticket, ":current": meta.nowServing },
-                    },
-                },
-                {
-                    Update: {
-                        TableName: TABLE,
-                        Key: { PK: `QUEUE#${id}`, SK: ticketKey(next.ticket) },
-                        UpdateExpression: "SET #status = :served, servedAt = :now",
-                        ConditionExpression: "#status = :waiting",  // they haven't just left
-                        ExpressionAttributeNames: { "#status": "status" },
-                        ExpressionAttributeValues: {
-                            ":served": "served",
-                            ":waiting": "waiting",
-                            ":now": new Date().toISOString(),
-                        },
-                    },
-                },
-            ],
-        }));
+        await ddb.send(new TransactWriteCommand({ TransactItems: callNextItems(id, meta.nowServing, next) }));
     } catch (err) {
         if (err.name !== "TransactionCanceledException") throw err;
         return json(409, { error: "The line just changed. Refresh and try again." });

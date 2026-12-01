@@ -12,7 +12,8 @@ function render(queue) {
   current = queue;
   $("title").textContent = queue.name;
   $("status").textContent = queue.status === "open" ? "Open" : "Closed to new joins";
-  $("serving").textContent = queue.nowServing ? `#${queue.nowServing} ${queue.servingName ?? ""}` : "Nobody yet";
+  $("serving").textContent = !queue.nowServing ? "Nobody yet" :
+    `#${queue.nowServing} ${queue.servingName ?? ""}${queue.servingDone ? " (finished)" : ""}`;
   $("avg-wait").textContent = queue.avgWaitSeconds == null ? "No one served yet" : formatWait(queue.avgWaitSeconds);
   $("count").textContent = queue.waiting.length;
   $("waiting").replaceChildren(...queue.waiting.map((w) => {
