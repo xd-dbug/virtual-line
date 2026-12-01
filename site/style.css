@@ -104,6 +104,8 @@ a:hover { text-decoration: none; }
 /* "It's your turn": the ticket panel flips to solid olive so it reads at a glance */
 #ticket-view.turn { color: var(--panel); background: var(--olive); }  /* white on olive: 5.6:1 */
 #ticket-view.turn #my-ticket { color: var(--panel); }
+#ticket-view.turn #done { color: var(--ink); background: var(--panel); }  /* white button on the olive panel */
+#ticket-view.turn #done:hover:not(:disabled) { background: var(--cream); }
 #ticket-view.turn #status {
   display: inline-block;
   padding: 0.25rem 0.75rem;

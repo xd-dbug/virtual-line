@@ -22,6 +22,7 @@ export const handler = async (event) => {
     status: meta.status,
     closesAt: meta.closesAt,
     nowServing: meta.nowServing,
+    servingDone: serving?.status === "done",  // they pressed "I'm done" and nobody was waiting to call up
     waiting,
     ...(owner && { servingName: serving?.name ?? null, avgWaitSeconds }),
   });

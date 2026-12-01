@@ -2,6 +2,7 @@
 const queueId = new URLSearchParams(location.search).get("q");
 const storageKey = `virtual-line:${queueId}`;
 let mine = JSON.parse(localStorage.getItem(storageKey) || "null");  // { ticket, entryToken } once joined
+let thanks = "";  // shown after "I'm done" until the page is reloaded
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,26 +19,29 @@ function forget() {
 
 function render(queue) {
   $("queue-name").textContent = queue.name;
+  const myTurn = !!mine && queue.nowServing === mine.ticket && !queue.servingDone;
+  document.title = myTurn ? "It's your turn! · Join the line" : "Join the line";  // visible from another tab
   if (!mine) {
-    return show(queue.status === "open" ? { form: true } : { message: "This line is closed." });
+    return show(queue.status === "open"
+      ? { form: true, message: thanks }
+      : { message: thanks || "This line is closed." });
   }
 
   const ahead = queue.waiting.findIndex((w) => w.ticket === mine.ticket);
-  if (queue.nowServing !== mine.ticket && ahead === -1) {
-    forget();  // served earlier, or left from another tab: no longer in line
+  if (!myTurn && ahead === -1) {
+    forget();  // served earlier, finished, or left from another tab: no longer in line
     return render(queue);
   }
 
   $("my-ticket").textContent = `#${mine.ticket}`;
   $("now-serving").textContent = queue.nowServing ? `#${queue.nowServing}` : "nobody yet";
   $("status").textContent =
-    queue.nowServing === mine.ticket ? "It's your turn!" :
+    myTurn ? "It's your turn!" :
     ahead === 0 ? "You're next!" :
     `${ahead} ahead of you`;
-  const myTurn = queue.nowServing === mine.ticket;
-  $("leave").hidden = myTurn;
+  $("leave").hidden = myTurn;   // waiting: you can leave
+  $("done").hidden = !myTurn;   // being helped: you can finish
   $("ticket-view").classList.toggle("turn", myTurn);  // style.css makes this state stand out
-  document.title = myTurn ? "It's your turn! · Join the line" : "Join the line";  // visible from another tab
   // Closing only stops new joins, so people already in line are told they still get served
   const closedNote =
     queue.status === "open" ? "" :
@@ -64,6 +68,23 @@ $("join-form").addEventListener("submit", async (event) => {
   }
   mine = data;
   localStorage.setItem(storageKey, JSON.stringify(mine));
+  refresh();
+});
+
+$("done").addEventListener("click", async () => {
+  if (!confirm("All done? This calls the next person up.")) return;
+  $("done").disabled = true;  // no double-sends
+  const { status, data } = await api("POST", `/queues/${queueId}/done`, {
+    body: { ticket: mine.ticket },
+    headers: { "x-entry-token": mine.entryToken },
+  });
+  $("done").disabled = false;
+  if (status !== 200) {
+    $("message").textContent = data.error ?? "Couldn't finish right now. Please try again.";
+    return;
+  }
+  forget();
+  thanks = "You're all set. Thanks for waiting!";
   refresh();
 });
 
