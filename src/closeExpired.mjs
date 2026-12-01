@@ -1,5 +1,5 @@
 import { ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb, TABLE, metric } from "./shared.mjs";
+import { ddb, TABLE, metric, broadcast } from "./shared.mjs";
 
 // Runs on a schedule: closes every open line whose closesAt has passed
 export const handler = async () => {
@@ -30,6 +30,7 @@ export const handler = async () => {
           ExpressionAttributeValues: { ":closed": "closed", ":open": "open" },
         }));
         closed++;
+        await broadcast(PK.slice("QUEUE#".length));  // open pages see it close now, not on their next poll
       } catch (err) {
         if (err.name !== "ConditionalCheckFailedException") throw err;
       }
