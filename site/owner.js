@@ -11,7 +11,7 @@ const formatWait = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s
 function render(queue) {
   current = queue;
   $("title").textContent = queue.name;
-  $("status").textContent = queue.status === "open" ? "Open" : "Closed to new joins";
+  $("status").textContent = { open: "Open", closed: "Closed to new joins", ended: "Ended" }[queue.status];
   $("serving").textContent = !queue.nowServing ? "Nobody yet" :
     `#${queue.nowServing} ${queue.servingName ?? ""}${queue.servingDone ? " (finished)" : ""}`;
   $("avg-wait").textContent = queue.avgWaitSeconds == null ? "No one served yet" : formatWait(queue.avgWaitSeconds);
@@ -22,6 +22,7 @@ function render(queue) {
     return li;
   }));
   $("next").disabled = busy || queue.waiting.length === 0;
+  $("next").hidden = queue.status === "ended";  // an ended line has nobody left to call
   $("close").hidden = queue.status !== "open";
 }
 
@@ -60,6 +61,20 @@ $("close").addEventListener("click", async () => {
   if (!confirm("Close the line to new people? Everyone already in line can still be served.")) return;
   await api("POST", `/queues/${queueId}/close`, { headers: { "x-owner-token": ownerToken } });
   refresh();
+});
+
+// Starting another line from here ends this one, so nobody is left waiting in a line you've walked away from.
+// (Running two at once: open the home page in a new tab instead.)
+$("new-line").addEventListener("click", async (event) => {
+  if (current?.status === "ended") return;  // nothing to end: just follow the link
+  event.preventDefault();
+  if (!confirm("Start another line? This ends the current one, and everyone still in it is told it's over.")) return;
+  const { status, data } = await api("POST", `/queues/${queueId}/end`, { headers: { "x-owner-token": ownerToken } });
+  if (status !== 200) {
+    $("message").textContent = data.error ?? "Couldn't end this line. Please try again.";
+    return;
+  }
+  location.href = "./";
 });
 
 if (!queueId) {

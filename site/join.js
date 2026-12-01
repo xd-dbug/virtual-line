@@ -20,6 +20,7 @@ function forget() {
 
 // Where you are in this line: null (not in it), "waiting", "next" or "turn"
 function stageOf(queue) {
+  if (queue.status === "ended") forget();  // the line is over, so nobody is in it any more
   if (!mine) return null;
   if (queue.nowServing === mine.ticket && !queue.servingDone) return "turn";
   const ahead = aheadOf(queue);
@@ -52,7 +53,7 @@ function renderNotInLine(queue) {
   alerts.setIcon("");
   show(queue.status === "open"
     ? { form: true, message: thanks }
-    : { message: thanks || "This line is closed." });
+    : { message: thanks || (queue.status === "ended" ? "This line has ended." : "This line is closed.") });
 }
 
 function renderTicket(queue, stage) {
