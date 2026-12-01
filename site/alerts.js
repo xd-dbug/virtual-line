@@ -4,23 +4,33 @@
 const alerts = (() => {
   let audio;       // AudioContext, created on the first tap
   let flashTimer;  // blinks the tab title while the page is in the background
+  let onReadyChange = () => {};  // the page re-renders, e.g. to drop its "Turn on" button straight away
 
   // Android Chrome only shows notifications through a service worker (sw.js)
   navigator.serviceWorker?.register("sw.js").catch(() => {});
 
   const canNotify = () => "Notification" in window;
 
-  function unlock() {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  // Sound only (the game's first tap uses this, so playing doesn't pop up a permission prompt)
+  function unlockSound() {
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      audio.onstatechange = () => onReadyChange();
+    }
     audio.resume();
-    if (canNotify() && Notification.permission === "default") Notification.requestPermission();
+  }
+
+  function unlock() {
+    unlockSound();
+    if (canNotify() && Notification.permission === "default") Notification.requestPermission().then(() => onReadyChange());
   }
 
   // Sound is on, and notifications are allowed or already decided (or not supported, e.g. iPhone Safari)
   const ready = () => audio?.state === "running" && !(canNotify() && Notification.permission === "default");
 
   // Generated tones, so there's no sound file to load. notes: [[frequency in Hz, start in seconds], ...]
-  function chime(notes, volume = 0.3) {
+  // length: seconds each note rings for (short blips for the game, longer for alerts)
+  function chime(notes, volume = 0.3, length = 0.9) {
     if (audio?.state !== "running") return;
     for (const [frequency, at] of notes) {
       const tone = audio.createOscillator();
@@ -29,10 +39,10 @@ const alerts = (() => {
       const start = audio.currentTime + at;
       gain.gain.setValueAtTime(0.0001, start);                         // fade in and out: no clicks
       gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
       tone.connect(gain).connect(audio.destination);
       tone.start(start);
-      tone.stop(start + 0.9);
+      tone.stop(start + length);
     }
   }
 
@@ -79,7 +89,10 @@ const alerts = (() => {
 
   return {
     unlock,
+    unlockSound,
+    tone: chime,  // shared with the waiting game (game.js)
     ready,
+    whenReadyChanges(fn) { onReadyChange = fn; },
     calm,
     setIcon,
     // The "Turn on alerts" button: a soft blip so the person knows sound works

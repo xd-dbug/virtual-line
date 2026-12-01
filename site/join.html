@@ -9,6 +9,7 @@
     <script src="config.js"></script>
     <script src="api.js"></script>
     <script src="alerts.js"></script>
+    <script src="game.js" defer></script>
     <script src="join.js" defer></script>
 </head>
 
@@ -30,6 +31,12 @@
         <button id="alerts" type="button" hidden>Turn on sound and alerts</button>
         <button id="done" type="button" hidden>I'm done</button>
         <button id="leave" type="button">Leave the line</button>
+    </section>
+
+    <section id="game" hidden>
+        <h2>While you wait</h2>
+        <canvas id="game-canvas" aria-label="Punch the ticket: tap each circle as its ring closes in"></canvas>
+        <button id="game-sound" type="button"></button>
     </section>
 </body>
 

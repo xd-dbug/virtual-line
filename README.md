@@ -15,6 +15,7 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 | **Next** calls the next person (skips anyone who left) | **Leave** at any time; your place survives a refresh |
 | | **I'm done** when it's your turn calls the next person up |
 | | A chime, vibration and notification when you're next and when it's your turn; the tab icon shows your place |
+| | **Punch the ticket** while you wait: tap each circle as its ring closes in; it speeds up until you miss three (best score kept on the device) |
 | **Close** stops new joins; Next still serves the line | Updates arrive live; no refresh needed, including "line closed" |
 | **Start another line** ends this one first (after a confirm); lines also end 8 h after creation | An ended line shows "This line has ended." to everyone still in it |
 
@@ -112,7 +113,8 @@ samconfig.toml                 deploy settings for the local and aws targets
 scripts/deploy.sh              sam deploy, write site/config.js, sync site/ to S3
 src/                           Lambda handlers + shared.mjs (DynamoDB client, auth, metrics, broadcast)
 site/                          index.html + owner.js (owner), join.html + join.js (participant),
-                               api.js (fetch + retry + WebSocket), alerts.js + sw.js (alerts), style.css
+                               api.js (fetch + retry + WebSocket), alerts.js + sw.js (alerts),
+                               game.js (waiting game), style.css
 ```
 
 ## Deploying
