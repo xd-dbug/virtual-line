@@ -1,7 +1,7 @@
 // Participant page: join.html?q={queueId}
 const queueId = new URLSearchParams(location.search).get("q");
 const storageKey = `virtual-line:${queueId}`;
-let mine = JSON.parse(localStorage.getItem(storageKey) || "null");  // { ticket, entryToken } once joined
+let mine = JSON.parse(localStorage.getItem(storageKey) || "null");  // { ticket, entryToken, startAhead } once joined
 let thanks = "";  // shown after "I'm done" until the page is reloaded
 let lastStage = null;  // "waiting" | "next" | "turn" at the last render; alerts fire when it changes
 let lastQueue = null;  // the last state shown, so the page can re-render without waiting for a poll
@@ -14,9 +14,28 @@ function show({ form = false, ticket = false, message = "" }) {
   $("message").textContent = message;
 }
 
+const remember = () => localStorage.setItem(storageKey, JSON.stringify(mine));  // survives a refresh
+
 function forget() {
   mine = null;
   localStorage.removeItem(storageKey);
+}
+
+// "about 12 min": the people ahead, plus the person at the front (about halfway done, on average), times
+// how long each person has been taking. Blank until the line has had a couple of handoffs to go on.
+function etaText(ahead, avgServeSeconds) {
+  if (avgServeSeconds == null) return "";
+  const minutes = Math.round(((ahead + 0.5) * avgServeSeconds) / 60);
+  if (minutes < 1) return "under a minute";
+  if (minutes < 60) return `about ${minutes} min`;
+  return `about ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
+
+// Restart a one-shot CSS animation (style.css), e.g. the status line nudging up when it changes
+function replay(element, className) {
+  element.classList.remove(className);
+  void element.offsetWidth;  // a reflow in between, or the browser skips the restart
+  element.classList.add(className);
 }
 
 // Where you are in this line: null (not in it), "waiting", "next" or "turn"
@@ -53,6 +72,10 @@ const closedNote = (queue, myTurn) =>
 function renderNotInLine(queue) {
   alerts.setIcon("");
   game.show(false);
+  const count = queue.waiting.length;
+  const eta = etaText(count, queue.avgServeSeconds);
+  $("line-info").textContent = count === 0 ? "Nobody's waiting. Join now and you're next." :
+    `${count} ${count === 1 ? "person" : "people"} waiting${eta ? ` · ${eta} wait` : ""}`;
   show(queue.status === "open"
     ? { form: true, message: thanks }
     : { message: thanks || (queue.status === "ended" ? "This line has ended." : "This line is closed.") });
@@ -61,12 +84,24 @@ function renderNotInLine(queue) {
 function renderTicket(queue, stage) {
   const myTurn = stage === "turn";
   const ahead = aheadOf(queue);
+  if (!myTurn && (mine.startAhead == null || ahead > mine.startAhead)) {  // first look since joining: the track's start
+    mine.startAhead = ahead;
+    remember();
+  }
   $("my-ticket").textContent = `#${mine.ticket}`;
   $("now-serving").textContent = queue.nowServing ? `#${queue.nowServing}` : "nobody yet";
-  $("status").textContent =
+  const status =
     myTurn ? "It's your turn!" :
     stage === "next" ? "You're next!" :
     `${ahead} ahead of you`;
+  if ($("status").textContent !== status) {
+    $("status").textContent = status;
+    replay($("status"), "bump");  // the line moved: a small nudge so the change catches your eye
+  }
+  const eta = myTurn ? "" : etaText(ahead, queue.avgServeSeconds);
+  $("eta").textContent = eta && `${eta[0].toUpperCase()}${eta.slice(1)} to go`;
+  $("track").hidden = myTurn;          // you're at the front: nothing left to show
+  $("serving-line").hidden = myTurn;   // ...and "now serving" is you
   $("leave").hidden = myTurn;   // waiting: you can leave
   $("done").hidden = !myTurn;   // being helped: you can finish
   $("alerts").hidden = myTurn || alerts.ready();  // e.g. after a reload, sound needs a fresh tap
@@ -74,6 +109,14 @@ function renderTicket(queue, stage) {
   game.show(!myTurn);  // something to do while waiting; gone the moment it's your turn
   alerts.setIcon(myTurn ? "!" : ahead + 1 > 99 ? "99+" : String(ahead + 1));  // your place in line
   show({ ticket: true, message: closedNote(queue, myTurn) });
+  if (!myTurn) {  // after show(), so the track has a width to lay out in
+    track.render({
+      ahead: queue.waiting.slice(0, ahead).map((w) => w.ticket),
+      nowServing: queue.nowServing,
+      serving: queue.nowServing > 0 && !queue.servingDone,
+      startAhead: mine.startAhead,
+    });
+  }
 }
 
 function render(queue) {
@@ -104,7 +147,8 @@ $("join-form").addEventListener("submit", async (event) => {
     return;
   }
   mine = data;
-  localStorage.setItem(storageKey, JSON.stringify(mine));
+  remember();
+  $("ticket-view").classList.add("print");  // the ticket feeds out like a paper one, this once
   refresh();
 });
 
@@ -144,6 +188,10 @@ $("leave").addEventListener("click", async () => {
 // Waiting for the next poll would shift the game panel up mid-game when "Turn on" disappears.
 alerts.whenReadyChanges(() => lastQueue && render(lastQueue));
 
+$("ticket-view").addEventListener("animationend", (event) => {
+  if (event.target === event.currentTarget) event.currentTarget.classList.remove("print");  // not on every re-show
+});
+
 refresh();
 setInterval(refresh, 3000);
-subscribe(queueId, refresh);
+subscribe(queueId, refresh, (live) => { $("live").hidden = !live; });  // "Live": pushes are arriving

@@ -97,13 +97,120 @@ a:visited { color: var(--mauve); }
 a:hover { text-decoration: none; }
 
 /* ---------- Queue content ---------- */
-#my-ticket { margin: 0; font-size: 3rem; font-weight: bold; color: var(--olive); }  /* the number a participant glances at */
 #serving { font-size: 1.5rem; }   /* owner view: reads as a line of text, not a headline */
-#status { font-size: 1.25rem; }
+
+/* ---------- Participant ticket (join.html) ---------- */
+#line-info { margin-top: 0; }
+#line-info:empty { display: none; }
+
+#ticket-view { position: relative; }  /* anchors the perforation's notches */
+.ticket-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+#live::before {  /* a small slate dot: the WebSocket is connected, so changes arrive by themselves */
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--slate);
+}
+#my-ticket {  /* the number a participant glances at */
+  margin: 0;
+  font-size: 4.5rem;
+  font-weight: bold;
+  line-height: 1.1;
+  color: var(--olive);
+}
+#status { margin: 0; font-size: 1.25rem; font-weight: bold; }
+#eta { margin: 0.25rem 0 0; }
+#eta:empty { display: none; }
+
+/* The perforation: a dashed tear line across the panel, with a half-circle notch bitten from each edge */
+.tear {
+  margin: 1.25rem -1rem 1rem;  /* bleed to the panel edges */
+  border-top: 2px dashed rgb(110 104 85 / 0.4);  /* --olive, faded: decoration, not content */
+}
+.tear::before, .tear::after {
+  content: "";
+  position: absolute;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: calc(-0.75rem - 1px);  /* centred on the dashed line */
+  border-radius: 50%;
+  background: var(--cream);  /* the page showing through */
+}
+.tear::before { left: -0.75rem; }
+.tear::after { right: -0.75rem; }
+
+/* The line as a row (track.js). Sizes here match the constants at the top of track.js. */
+#track { position: relative; height: 1.75rem; }
+#track::before {  /* the rope everyone stands along */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 2px dotted rgb(110 104 85 / 0.5);
+}
+#track > span {
+  position: absolute;
+  top: 50%;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  transition: left 0.6s ease, opacity 0.6s ease, transform 0.6s ease;
+}
+#track .desk {  /* the front of the line: filled in while someone is being served */
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--panel);
+}
+#track .desk.busy { background: var(--ink); }
+#track .you {
+  width: 44px;
+  padding: 0.2rem 0;
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--panel);
+  background: var(--olive);
+}
+#track .dot {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--olive);
+}
+#track .dot.gone { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+#serving-line { margin: 0.25rem 0 0; font-size: 0.85rem; }  /* sits under the desk, as its caption */
+
+/* Motion, only for people who haven't asked their device to cut it down */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes print {  /* the ticket feeds down out of a slot */
+    from { clip-path: inset(0 0 100% 0); transform: translateY(-1.5rem); }
+  }
+  #ticket-view.print { animation: print 0.8s cubic-bezier(0.3, 0.7, 0.3, 1); }
+  @keyframes bump { from { opacity: 0; transform: translateY(0.5em); } }
+  #status.bump { animation: bump 0.35s ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #track > span { transition: none; }
+}
 
 /* "It's your turn": the ticket panel flips to solid olive so it reads at a glance */
 #ticket-view.turn { color: var(--panel); background: var(--olive); }  /* white on olive: 5.6:1 */
 #ticket-view.turn #my-ticket { color: var(--panel); }
+#ticket-view.turn .tear { border-top-color: rgb(255 255 255 / 0.5); }
 #ticket-view.turn #done { color: var(--ink); background: var(--panel); }  /* white button on the olive panel */
 #ticket-view.turn #done:hover:not(:disabled) { background: var(--cream); }
 #ticket-view.turn #status {

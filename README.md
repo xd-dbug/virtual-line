@@ -10,14 +10,16 @@ Built for the Neumont Coding Jam, track *"The line is too long."*
 
 | Owner (`/`) | Participant (`join.html?q={id}`, from the QR) |
 |---|---|
-| Create a line and get a QR code and join link | Enter a name and get a ticket number |
-| See who's waiting (names), who's being served, average wait | See "N ahead of you", "You're next!", then **"It's your turn!"** |
+| Create a line and get a QR code and join link | See how many are waiting and the estimated wait, enter a name, and get a ticket number |
+| See who's waiting (names), who's being served, average wait | See "N ahead of you" and about how long to go, then "You're next!", then **"It's your turn!"**, on a ticket stub that prints out when you join. A track shows the line: a dot for each person ahead, sliding to the front as they're called |
 | **Next** calls the next person (skips anyone who left) | **Leave** at any time; your place survives a refresh |
 | | **I'm done** when it's your turn calls the next person up |
 | | A chime, vibration and notification when you're next and when it's your turn; the tab icon shows your place |
 | | **Punch the ticket** while you wait: tap each circle as its ring closes in; it speeds up until you miss three (best score kept on the device) |
 | **Close** stops new joins; Next still serves the line | Updates arrive live; no refresh needed, including "line closed" |
 | **Start another line** ends this one first (after a confirm); lines also end 8 h after creation | An ended line shows "This line has ended." to everyone still in it |
+
+**Wait estimate:** `avgServeSeconds` is how long each person has taken at the front, averaged over the last 5 handoffs. A gap starts once the next person could have been called (the one before was called and they had joined), so time with nobody waiting doesn't count. The page shows (people ahead + ½) × that, since whoever is at the front is about halfway done on average.
 
 There are no accounts. Creating a line returns a random **owner token**, and joining returns a random **entry token**. Each stays in that browser's `localStorage` and is sent as a header to prove who you are.
 
@@ -62,7 +64,7 @@ Ticket numbers are zero-padded so DynamoDB's string sort matches numeric order.
 | Method & path | Auth | Body | Result |
 |---|---|---|---|
 | `POST /queues` | none | `{name}` (1–60 chars) | `201 {id, ownerToken, name, closesAt}` (ends after 8 h) |
-| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}]}`; with the owner token, also names, `servingName`, `avgWaitSeconds` |
+| `GET /queues/{id}` | optional `x-owner-token` | | `200 {id, name, status, closesAt, nowServing, servingDone, waiting:[{ticket}], avgServeSeconds}`; with the owner token, also names, `servingName`, `avgWaitSeconds` |
 | `POST /queues/{id}/join` | none | `{name}` (1–40 chars) | `201 {ticket, entryToken}` · `404` unknown · `409` closed |
 | `POST /queues/{id}/leave` | `x-entry-token` | `{ticket}` | `200` · `403` wrong token or no longer waiting |
 | `POST /queues/{id}/next` | `x-owner-token` | `{from}`: the `nowServing` on screen | `200 {nowServing, name}` · `409` nobody waiting / line already moved |
@@ -95,6 +97,7 @@ WebSocket: connect to `wss://…/live?queueId={id}`. After every join, leave, ne
 ## Live updates and resilience
 
 - Pages poll `GET` every 3 s and also subscribe to the WebSocket. A push triggers an immediate re-fetch, so updates usually land in about 150–450 ms.
+- The participant page shows a **Live** marker while the WebSocket is connected, so people know they don't need to refresh.
 - `broadcast()` never fails the write that triggered it. Each push is attempted once, `410 Gone` connections are deleted, and other errors are logged.
 - Participant alerts (`site/alerts.js`) fire when the line moves while the page is open: generated Web Audio tones, `navigator.vibrate`, and a system notification when the tab is in the background (through a tiny service worker, `site/sw.js`, because Android Chrome requires one). Browsers only allow sound and notifications after a tap, so the Join tap unlocks them; after a reload a "Turn on sound and alerts" button does. A closed tab or locked phone gets no alert, since there's no Web Push.
 - `site/api.js` retries `503` responses (Lambda throttling: the handler never ran, so a retry can't duplicate a ticket) with exponential backoff and jitter, up to about 8 s.
@@ -114,7 +117,7 @@ scripts/deploy.sh              sam deploy, write site/config.js, sync site/ to S
 src/                           Lambda handlers + shared.mjs (DynamoDB client, auth, metrics, broadcast)
 site/                          index.html + owner.js (owner), join.html + join.js (participant),
                                api.js (fetch + retry + WebSocket), alerts.js + sw.js (alerts),
-                               game.js (waiting game), style.css
+                               game.js (waiting game), track.js (the line drawn as a row), style.css
 ```
 
 ## Deploying

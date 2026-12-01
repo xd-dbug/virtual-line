@@ -10,6 +10,7 @@
     <script src="api.js"></script>
     <script src="alerts.js"></script>
     <script src="game.js" defer></script>
+    <script src="track.js" defer></script>
     <script src="join.js" defer></script>
 </head>
 
@@ -18,16 +19,21 @@
     <p id="message"></p>
 
     <form id="join-form" hidden>
+        <p id="line-info"></p>
         <label for="name">Your name</label>
         <input id="name" maxlength="40" required autocomplete="given-name">
         <button type="submit">Join the line</button>
     </form>
 
+    <!-- Styled as a paper ticket: the stub with your number, a perforation, then where you are in line -->
     <section id="ticket-view" hidden>
-        <p>Your number</p>
+        <p class="ticket-head"><span>Your ticket</span> <span id="live" hidden>Live</span></p>
         <p id="my-ticket"></p>
         <p id="status"></p>
-        <p>Now serving: <span id="now-serving"></span></p>
+        <p id="eta"></p>
+        <div class="tear" aria-hidden="true"></div>
+        <div id="track" aria-hidden="true"><span class="desk"></span><span class="you">You</span></div>
+        <p id="serving-line">Now serving <span id="now-serving"></span></p>
         <button id="alerts" type="button" hidden>Turn on sound and alerts</button>
         <button id="done" type="button" hidden>I'm done</button>
         <button id="leave" type="button">Leave the line</button>

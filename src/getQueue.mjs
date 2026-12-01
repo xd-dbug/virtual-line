@@ -16,6 +16,14 @@ export const handler = async (event) => {
     ? Math.round(served.reduce((sum, t) => sum + Date.parse(t.servedAt) - Date.parse(t.joinedAt), 0) / served.length / 1000)
     : null;
 
+  // How long each person takes at the front, averaged over the last 5 handoffs; participants turn it
+  // into "about 12 min to go". A gap starts once the next person could have been called (the one
+  // before was called and they had joined), so time with nobody waiting doesn't count.
+  const calls = [...served].sort((a, b) => a.servedAt.localeCompare(b.servedAt));
+  const gaps = calls.slice(1).map((t, i) =>
+    Date.parse(t.servedAt) - Math.max(Date.parse(calls[i].servedAt), Date.parse(t.joinedAt))).slice(-5);
+  const avgServeSeconds = gaps.length ? Math.round(gaps.reduce((sum, g) => sum + g, 0) / gaps.length / 1000) : null;
+
   return json(200, {
     id,
     name: meta.name,
@@ -24,6 +32,7 @@ export const handler = async (event) => {
     nowServing: meta.nowServing,
     servingDone: serving?.status === "done",  // they pressed "I'm done" and nobody was waiting to call up
     waiting,
+    avgServeSeconds,  // no names or tokens in it, so everyone gets it
     ...(owner && { servingName: serving?.name ?? null, avgWaitSeconds }),
   });
 };
