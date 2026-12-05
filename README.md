@@ -168,5 +168,6 @@ To preview the frontend against the deployed API, run `python3 -m http.server -d
 
 ## Credits
 
-- Visual theme inspired by *Ordered Zen* (CSS Zen Garden #133) by Steve Smith. The palette and feel are borrowed, and the CSS is original.
+- Colors: Neumont University's yellow (`#ffdd00`) and greys, as used on neumont.edu. Layout (flat square panels and header bars) first inspired by *Ordered Zen* (CSS Zen Garden #133) by Steve Smith; the CSS is original.
+- Font: [Barlow](https://github.com/jpt/barlow) (SIL Open Font License, `site/fonts/OFL.txt`) by Jeremy Tribby, a free DIN-style face. Devices that have DIN 2014 installed use it instead.
 - QR codes: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) by Kazuhiko Arase.
