@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1f1f1f"><!-- the phone's browser bar matches the title bar -->
     <title>Join the line</title>
+    <link rel="manifest" href="manifest.json"><!-- lets an iPhone add the line to the Home Screen, where push works -->
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="style.css">
     <script src="config.js"></script>
     <script src="api.js"></script>
@@ -24,6 +26,8 @@
         <label for="name">Your name</label>
         <input id="name" maxlength="40" required autocomplete="given-name">
         <button type="submit">Join the line</button>
+        <p id="ios-note" class="note" hidden>On iPhone? To get alerts while your phone is locked, add this page to your
+            Home Screen first (Share, then Add to Home Screen) and join from there.</p>
     </form>
 
     <!-- Styled as a paper ticket: the stub with your number, a perforation, then where you are in line -->

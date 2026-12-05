@@ -1,5 +1,6 @@
 import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb, TABLE, json, parseBody, ticketKey, metric, broadcast } from "./shared.mjs";
+import { notifyFront } from "./push.mjs";
 
 export const handler = async (event) => {
   const { id } = event.pathParameters;
@@ -28,6 +29,6 @@ export const handler = async (event) => {
   }
 
   metric("Leaves");
-  await broadcast(id);
+  await Promise.all([broadcast(id), notifyFront(id)]);  // open pages, and closed ones by push
   return json(200, { ticket, status: "left" });
 };

@@ -1,5 +1,6 @@
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb, json, parseBody, loadQueue, isOwner, waitingTickets, callNextItems, metric, broadcast } from "./shared.mjs";
+import { notifyFront } from "./push.mjs";
 
 export const handler = async (event) => {
     const { id } = event.pathParameters;
@@ -23,7 +24,7 @@ export const handler = async (event) => {
     }
 
     metric("Served");
-    await broadcast(id);
+    await Promise.all([broadcast(id), notifyFront(id)]);  // open pages, and closed ones by push
     metric("WaitSeconds", Math.round((Date.now() - Date.parse(next.joinedAt)) / 1000), "Seconds");
     return json(200, { nowServing: next.ticket, name: next.name });
 };

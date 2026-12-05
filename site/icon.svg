@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Home Screen and notification icon: a ticket in Neumont colors (PNGs rendered from this file) -->
+  <rect width="512" height="512" fill="#ffdd00"/>
+  <!-- the ticket, with a half-circle notch bitten from each side; it stays inside the middle 80% that
+       Android may crop an icon to -->
+  <path fill="#1f1f1f" d="M96 160h320v72a24 24 0 0 0 0 48v72H96v-72a24 24 0 0 0 0-48z"/>
+  <path stroke="#ffdd00" stroke-width="8" stroke-dasharray="14 12" d="M184 178v156"/>
+  <!-- the line: people waiting, then you -->
+  <circle cx="230" cy="256" r="14" fill="#ffdd00"/>
+  <circle cx="272" cy="256" r="14" fill="#ffdd00"/>
+  <circle cx="326" cy="256" r="26" fill="#ffdd00"/>
+</svg>

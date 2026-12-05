@@ -105,6 +105,8 @@ p { margin: 0.5rem 0; }
   border-left: var(--gap) solid var(--yellow);
 }
 
+.note { margin: 0.75rem 0 0; font-size: 0.9rem; }  /* a small aside under a form */
+
 /* ---------- Forms and buttons ---------- */
 label { font-weight: bold; }
 

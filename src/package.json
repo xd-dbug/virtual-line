@@ -1,0 +1,9 @@
+{
+  "name": "virtual-line-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lambda handlers. The runtime ships the AWS SDK; sam build installs these into every function.",
+  "dependencies": {
+    "web-push": "4.0.0"
+  }
+}
