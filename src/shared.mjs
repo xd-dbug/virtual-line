@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, QueryCommand, DeleteCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, QueryCommand, DeleteCommand, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 
 
 // Created once per Lambda container, reused across invocations
@@ -86,6 +86,28 @@ export const loadHost = async (id) => (await ddb.send(new GetCommand({
   Key: { PK: `HOST#${id}`, SK: "META" },
   ConsistentRead: true,
 }))).Item;
+
+// The server's Web Push (VAPID) key pair. Browsers bind each push subscription to the public key; the
+// private key signs every push (push.mjs). Made on first use and kept in this table, so a deploy needs no
+// secret set up by hand. The table already holds every entry and owner token, so storing the key here
+// exposes nothing new. Cached per Lambda container. Rotating it (deleting the item) drops every
+// subscription; pages subscribe again with the new key on their next visit.
+const VAPID_KEY = { PK: "CONFIG", SK: "VAPID" };
+let vapid;
+export const vapidKeys = async () => {
+  if (vapid) return vapid;
+  const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: VAPID_KEY, ConsistentRead: true }));
+  if (Item) return (vapid = Item);
+  const { generateVAPIDKeys } = await import("web-push");  // only the very first time, ever
+  const fresh = { ...VAPID_KEY, ...generateVAPIDKeys(), createdAt: new Date().toISOString() };
+  try {
+    await ddb.send(new PutCommand({ TableName: TABLE, Item: fresh, ConditionExpression: "attribute_not_exists(PK)" }));
+    return (vapid = fresh);
+  } catch (err) {
+    if (err.name !== "ConditionalCheckFailedException") throw err;
+    return vapidKeys();  // another Lambda made one at the same moment: everyone uses theirs
+  }
+};
 
 // CloudWatch Embedded Metric Format: one JSON log line becomes a custom metric (no API call).
 // process.stdout.write, not console.log, so Lambda doesn't prefix the line and break the JSON.

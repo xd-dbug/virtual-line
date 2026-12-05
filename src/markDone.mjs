@@ -1,5 +1,6 @@
 import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb, TABLE, json, parseBody, loadQueue, waitingTickets, ticketKey, callNextItems, metric, broadcast } from "./shared.mjs";
+import { notifyFront } from "./push.mjs";
 
 // The person being helped says they're finished; the line moves on as if the owner pressed Next
 export const handler = async (event) => {
@@ -59,6 +60,6 @@ export const handler = async (event) => {
     metric("Served");
     metric("WaitSeconds", Math.round((Date.now() - Date.parse(next.joinedAt)) / 1000), "Seconds");
   }
-  await broadcast(id);
+  await Promise.all([broadcast(id), notifyFront(id)]);  // open pages, and closed ones by push
   return json(200, { ticket, status: "done", nowServing: next?.ticket ?? ticket });
 };

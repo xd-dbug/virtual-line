@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the stack, then the static site. Usage: scripts/deploy.sh local|aws
+# Build and deploy the stack, then the static site. Usage: scripts/deploy.sh local|aws
 set -euo pipefail
 
 TARGET="${1:?usage: scripts/deploy.sh local|aws}"
@@ -11,6 +11,7 @@ if [[ "$TARGET" == "local" ]]; then
   export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test
 fi
 
+sam build    # installs src/package.json (web-push) into each function; sam deploy then uses .aws-sam/build
 sam deploy --config-env "$TARGET"
 
 output() {

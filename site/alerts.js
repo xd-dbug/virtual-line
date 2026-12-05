@@ -5,11 +5,28 @@ const alerts = (() => {
   let audio;       // AudioContext, created on the first tap
   let flashTimer;  // blinks the tab title while the page is in the background
   let onReadyChange = () => {};  // the page re-renders, e.g. to drop its "Turn on" button straight away
+  let pushOn = false;  // the server pushes to this browser (sw.js shows it), so notify() leaves it to that
 
   // Android Chrome only shows notifications through a service worker (sw.js)
   navigator.serviceWorker?.register("sw.js").catch(() => {});
 
   const canNotify = () => "Notification" in window;
+
+  // Web Push needs a service worker, notification permission, and a browser that has it. iPhone and iPad
+  // have it only for pages added to the Home Screen.
+  const canPush = () => "serviceWorker" in navigator && "PushManager" in window && canNotify() &&
+    Notification.permission === "granted";
+
+  // This browser's push subscription for the server's public key (getQueue's pushKey), made if needed
+  async function pushSubscription(serverKey) {
+    const key = Uint8Array.from(atob(serverKey.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const registration = await navigator.serviceWorker.ready;
+    const existing = await registration.pushManager.getSubscription();
+    const existingKey = existing?.options.applicationServerKey;
+    if (existingKey && new Uint8Array(existingKey).every((byte, i) => byte === key[i])) return existing;
+    await existing?.unsubscribe();  // made for another key, so the push service would refuse it: start again
+    return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  }
 
   // Sound only (the game's first tap uses this, so playing doesn't pop up a permission prompt)
   function unlockSound() {
@@ -46,9 +63,10 @@ const alerts = (() => {
     }
   }
 
-  // Only when the page is out of sight: if it's on screen, the page already shows it
+  // Only when the page is out of sight: if it's on screen, the page already shows it. With push on, the
+  // server's push shows it instead, so the same alert doesn't ring twice.
   async function notify(title, body) {
-    if (!document.hidden || !canNotify() || Notification.permission !== "granted") return;
+    if (pushOn || !document.hidden || !canNotify() || Notification.permission !== "granted") return;
     const options = { body, tag: "virtual-line", renotify: true, requireInteraction: true, data: { url: location.href } };
     try {
       const registration = await navigator.serviceWorker?.getRegistration();
@@ -96,6 +114,9 @@ const alerts = (() => {
     whenReadyChanges(fn) { onReadyChange = fn; },
     calm,
     setIcon,
+    canPush,
+    pushSubscription,
+    usePush() { pushOn = true; },
     // The "Turn on alerts" button: a soft blip so the person knows sound works
     test() {
       unlock();

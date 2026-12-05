@@ -18,7 +18,7 @@ Conditions:
 
 Globals:
   Function:
-    Runtime: nodejs22.x          # ships AWS SDK v3, so no node_modules / no build step
+    Runtime: nodejs22.x          # ships AWS SDK v3; sam build adds web-push from src/package.json
     CodeUri: src/
     MemorySize: 256
     Timeout: 10
@@ -223,6 +223,20 @@ Resources:
             ApiId: !Ref HttpApi
             Method: POST
             Path: /queues/{id}/end
+
+  # A participant's browser saves its Web Push subscription on their ticket (push.mjs sends the alerts)
+  SavePushFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: savePush.handler
+      Role: !GetAtt HttpFunctionRole.Arn
+      Events:
+        SavePush:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /queues/{id}/push
 
   # EventBridge rule runs this every 15 minutes to end lines past closesAt
   CloseExpiredFunction:

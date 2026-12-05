@@ -8,6 +8,7 @@ let hostWatch = null;           // h links: the timer checking for the host's ne
 let thanks = "";  // shown after "I'm done" until the page is reloaded
 let lastStage = null;  // "waiting" | "next" | "turn" at the last render; alerts fire when it changes
 let lastQueue = null;  // the last state shown, so the page can re-render without waiting for a poll
+let pushTried = false;  // one try per page load, so a browser the server refuses isn't retried every poll
 
 const $ = (id) => document.getElementById(id);
 
@@ -83,6 +84,28 @@ function watchHost() {
   hostWatch = setInterval(check, 5000);
 }
 
+// Hand the server this browser's push subscription, once per ticket, so "you're next" and "it's your turn"
+// reach you with the page closed or the phone locked. Where push isn't available this does nothing, and the
+// page's own alerts still work while it's open.
+async function savePush(queue) {
+  if (mine.pushOn) return alerts.usePush();
+  if (pushTried || !queue.pushKey || !alerts.canPush()) return;
+  pushTried = true;
+  const ticket = mine;  // the ticket this is for, in case you leave meanwhile
+  try {
+    const subscription = await alerts.pushSubscription(queue.pushKey);
+    const { status } = await api("POST", `/queues/${queueId}/push`, {
+      body: { ticket: ticket.ticket, subscription: subscription.toJSON() },
+      headers: { "x-entry-token": ticket.entryToken },
+    });
+    if (status === 200 && mine === ticket) {
+      mine.pushOn = true;
+      remember();
+      alerts.usePush();
+    }
+  } catch {}  // e.g. the browser's push service is unreachable: the page's own alerts still work
+}
+
 function renderNotInLine(queue) {
   alerts.setIcon("");
   game.show(false);
@@ -126,6 +149,7 @@ function renderTicket(queue, stage) {
   alerts.setIcon(myTurn ? "!" : ahead + 1 > 99 ? "99+" : String(ahead + 1));  // your place in line
   show({ ticket: true, message: closedNote(queue, myTurn) });
   if (!myTurn) {  // after show(), so the track has a width to lay out in
+    savePush(queue);
     track.render({
       ahead: queue.waiting.slice(0, ahead).map((w) => w.ticket),
       nowServing: queue.nowServing,
@@ -207,6 +231,10 @@ alerts.whenReadyChanges(() => lastQueue && render(lastQueue));
 $("ticket-view").addEventListener("animationend", (event) => {
   if (event.target === event.currentTarget) event.currentTarget.classList.remove("print");  // not on every re-show
 });
+
+// iPhone and iPad only allow push for pages added to the Home Screen. navigator.standalone exists only
+// there, and it's false in a Safari tab, so that's when to suggest it.
+$("ios-note").hidden = navigator.standalone !== false;
 
 async function start() {
   if (hostId) {

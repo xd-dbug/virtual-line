@@ -1,4 +1,4 @@
-import { json, loadQueue, isOwner, waitingTickets } from "./shared.mjs";
+import { json, loadQueue, isOwner, waitingTickets, vapidKeys } from "./shared.mjs";
 
 export const handler = async (event) => {
   const { id } = event.pathParameters;
@@ -24,6 +24,10 @@ export const handler = async (event) => {
     Date.parse(t.servedAt) - Math.max(Date.parse(calls[i].servedAt), Date.parse(t.joinedAt))).slice(-5);
   const avgServeSeconds = gaps.length ? Math.round(gaps.reduce((sum, g) => sum + g, 0) / gaps.length / 1000) : null;
 
+  // The public half of our push key: a browser needs it to subscribe (it's public by design). Null if it
+  // can't be had, so the page just skips push instead of failing.
+  const pushKey = await vapidKeys().then((k) => k.publicKey, (err) => (console.error("no push key", err.message), null));
+
   return json(200, {
     id,
     name: meta.name,
@@ -33,6 +37,7 @@ export const handler = async (event) => {
     servingDone: serving?.status === "done",  // they pressed "I'm done" and nobody was waiting to call up
     waiting,
     avgServeSeconds,  // no names or tokens in it, so everyone gets it
+    pushKey,
     // hostId: the line is on the owner's permanent link, so the owner page shows that link's QR code
     ...(owner && { servingName: serving?.name ?? null, avgWaitSeconds, hostId: meta.hostId ?? null }),
   });
