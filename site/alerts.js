@@ -76,12 +76,13 @@ const alerts = (() => {
 
   // Tab icon: your place in line, or "!" on your turn. text is only ever digits, "99+" or "!".
   function setIcon(text) {
-    const urgent = text === "!";  // mauve instead of olive, so your turn stands out in a row of tabs
+    const urgent = text === "!";  // Neumont yellow instead of charcoal, so your turn stands out in a row of tabs
     const small = text.length > 2;
+    // Colors match style.css (--yellow, --ink, --charcoal). An SVG icon can't load web fonts, so a system font.
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-      <rect width="32" height="32" rx="6" fill="${urgent ? "#77597d" : "#6e6855"}"/>
+      <rect width="32" height="32" rx="6" fill="${urgent ? "#ffdd00" : "#434241"}"/>
       <text x="16" y="${small ? 21 : 24}" text-anchor="middle" font-family="Verdana,sans-serif" font-weight="bold"
-        font-size="${small ? 13 : 23}" fill="#ffffff">${text}</text></svg>`;
+        font-size="${small ? 13 : 23}" fill="${urgent ? "#1f1f1f" : "#ffffff"}">${text}</text></svg>`;
     let link = document.querySelector("link[rel=icon]");
     if (!link) link = document.head.appendChild(Object.assign(document.createElement("link"), { rel: "icon" }));
     link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;

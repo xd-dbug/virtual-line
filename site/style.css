@@ -1,23 +1,59 @@
 /* Shared by the owner page (index.html) and the participant page (join.html).
-   Theme inspired by "Ordered Zen" (CSS Zen Garden #133, Steve Smith, 2004): its earthy palette,
-   Tahoma/Verdana type, flat square panels and olive header bars. Original CSS; no rules or
-   artwork copied. Link colors are darkened from the original so text passes WCAG AA. */
+   Theme: Neumont University's yellow and greys (the hex values neumont.edu itself uses) and a DIN-style
+   typeface like Neumont's headings. The flat square panels and header bars began as a nod to "Ordered Zen"
+   (CSS Zen Garden #133, Steve Smith, 2004); no rules or artwork copied.
+   Contrast: text is ink on white or yellow, or white on ink or charcoal, all WCAG AA or better. Yellow on
+   white is only 1.3:1, so yellow is never text on white: it's a fill behind dark text, or a stripe. */
+
+/* DIN 2014 is a paid font, so it's used only if the device already has it. Everyone else gets Barlow, a free
+   DIN-style face (SIL Open Font License, see fonts/OFL.txt), served from our own bucket so no third party
+   sees who opens the page. latin covers English and Western Europe (é, ñ, ü); latin-ext (ł, ő, ș) is only
+   downloaded if a name on the page needs it. */
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-display: swap;  /* text shows at once in a fallback font, then swaps when this arrives */
+  src: url(fonts/barlow-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-display: swap;  /* text shows at once in a fallback font, then swaps when this arrives */
+  src: url(fonts/barlow-latin-ext-400-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 700;
+  font-display: swap;  /* text shows at once in a fallback font, then swaps when this arrives */
+  src: url(fonts/barlow-latin-700-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 700;
+  font-display: swap;  /* text shows at once in a fallback font, then swaps when this arrives */
+  src: url(fonts/barlow-latin-ext-700-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 [hidden] { display: none !important; }  /* our own CSS must never un-hide a hidden element */
 
 :root {
-  --cream: #e9e6d9;      /* page background */
+  --yellow: #ffdd00;     /* Neumont yellow: main buttons, highlights, the "it's your turn" ticket */
+  --ink: #1f1f1f;        /* near-black: body text, title bar (16:1 on white, 12:1 on yellow) */
+  --charcoal: #434241;   /* Neumont grey: section bars, outlines, the people ahead of you */
+  --grey: #707070;       /* mid grey: a closed line's status dot */
+  --page: #ebeae8;       /* page background: the strip between panels */
   --panel: #ffffff;      /* content panels */
-  --ink: #555040;        /* body text, title bar */
-  --olive: #6e6855;      /* section bars, primary buttons */
-  --slate: #4f6577;      /* links, focus ring (deeper than the original #8297a7 for contrast) */
-  --mauve: #77597d;      /* visited links (deeper than the original #a082a7) */
-  --gap: 5px;            /* the cream strip between panels */
+  --gap: 5px;            /* the strip between panels */
+  --font: "DIN 2014", Barlow, Bahnschrift, "DejaVu Sans", sans-serif;  /* game.js draws with it too */
 
   color-scheme: light;   /* the palette is designed for light only */
-  font: 100%/1.5 Tahoma, Verdana, "DejaVu Sans", sans-serif;
+  font: 100%/1.5 var(--font);
   color: var(--ink);
-  background: var(--cream);
+  background: var(--page);
 }
 
 body {
@@ -31,8 +67,12 @@ h1 {
   margin: 0 0 var(--gap);
   padding: 0.75rem 1rem;
   font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;  /* DIN in capitals, like Neumont's own headings */
   color: var(--panel);
   background: var(--ink);
+  border-bottom: 0.375rem solid var(--yellow);  /* the Neumont stripe */
   overflow-wrap: anywhere;  /* long names wrap instead of widening the page */
 }
 
@@ -44,10 +84,12 @@ form, section {
 
 h2 {
   margin: 1rem -1rem 0.5rem;  /* bleed to the panel edges, like a section header */
-  padding: 0.25rem 1rem;
-  font-size: 1.2rem;          /* large + bold, so cream-on-olive meets contrast for large text */
-  color: var(--cream);
-  background: var(--olive);
+  padding: 0.3rem 1rem;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--panel);
+  background: var(--charcoal);  /* white on charcoal: 10:1 */
 }
 
 section > h2:first-child { margin-top: -1rem; }  /* a panel that opens with a bar: flush with its top */
@@ -60,7 +102,7 @@ p { margin: 0.5rem 0; }
   padding: 0.75rem 1rem;
   font-weight: bold;
   background: var(--panel);
-  border-left: var(--gap) solid var(--olive);
+  border-left: var(--gap) solid var(--yellow);
 }
 
 /* ---------- Forms and buttons ---------- */
@@ -72,7 +114,7 @@ input, button {
   box-sizing: border-box;
   padding: 0.75rem;
   margin-top: 0.5rem;
-  border: 1px solid var(--olive);
+  border: 2px solid var(--charcoal);
   border-radius: 0;           /* flat, square edges throughout */
   color: var(--ink);
   background: var(--panel);
@@ -82,21 +124,24 @@ button {
   min-height: 3rem;           /* 48px: easy to hit with a thumb */
   cursor: pointer;
   font-weight: bold;
-  color: var(--panel);
-  background: var(--olive);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--yellow);  /* Neumont's own buttons: yellow with dark text (12:1) */
+  border-color: var(--yellow);
 }
-button:hover:not(:disabled) { background: var(--ink); }
+button:hover:not(:disabled) { color: var(--yellow); background: var(--ink); border-color: var(--ink); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Secondary actions: outlined, so Next/Join stay the obvious main button */
-#close, #leave, #alerts, .secondary { color: var(--olive); background: var(--panel); }
-#close:hover:not(:disabled), #leave:hover:not(:disabled), #alerts:hover:not(:disabled), .secondary:hover:not(:disabled) { background: var(--cream); }
+#close, #leave, #alerts, #game-sound, .secondary { color: var(--ink); background: var(--panel); border-color: var(--charcoal); }
+:is(#close, #leave, #alerts, #game-sound, .secondary):hover:not(:disabled) { color: var(--ink); background: var(--page); border-color: var(--charcoal); }
 
-:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }  /* ink: it shows on white and on yellow */
 
-a { color: var(--slate); overflow-wrap: anywhere; }
-a:visited { color: var(--mauve); }
-a:hover { text-decoration: none; }
+/* Links are ink like the text around them, so the underline is what marks them; hovering highlights in yellow */
+a { color: var(--ink); text-decoration-thickness: 2px; text-underline-offset: 0.15em; overflow-wrap: anywhere; }
+a:hover { text-decoration: none; background: var(--yellow); }
 
 /* ---------- Participant ticket (join.html) ---------- */
 #line-info { margin-top: 0; }
@@ -112,21 +157,23 @@ a:hover { text-decoration: none; }
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-#live::before {  /* a small slate dot: the WebSocket is connected, so changes arrive by themselves */
+#live::before {  /* a small yellow dot: the WebSocket is connected, so changes arrive by themselves */
   content: "";
   display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  box-sizing: border-box;
   margin-right: 0.35rem;
+  border: 2px solid var(--ink);  /* yellow alone would vanish on white */
   border-radius: 50%;
-  background: var(--slate);
+  background: var(--yellow);
 }
 #my-ticket {  /* the number a participant glances at */
   margin: 0;
   font-size: 4.5rem;
   font-weight: bold;
   line-height: 1.1;
-  color: var(--olive);
+  color: var(--ink);
 }
 #status { margin: 0; font-size: 1.25rem; font-weight: bold; }
 #eta { margin: 0.25rem 0 0; }
@@ -135,7 +182,7 @@ a:hover { text-decoration: none; }
 /* The perforation: a dashed tear line across the panel, with a half-circle notch bitten from each edge */
 .tear {
   margin: 1.25rem -1rem 1rem;  /* bleed to the panel edges */
-  border-top: 2px dashed rgb(110 104 85 / 0.4);  /* --olive, faded: decoration, not content */
+  border-top: 2px dashed rgb(67 66 65 / 0.4);  /* --charcoal, faded: decoration, not content */
 }
 .tear::before, .tear::after {
   content: "";
@@ -144,7 +191,7 @@ a:hover { text-decoration: none; }
   height: 1.5rem;
   margin-top: calc(-0.75rem - 1px);  /* centred on the dashed line */
   border-radius: 50%;
-  background: var(--cream);  /* the page showing through */
+  background: var(--page);  /* the page showing through */
 }
 .tear::before { left: -0.75rem; }
 .tear::after { right: -0.75rem; }
@@ -157,7 +204,7 @@ a:hover { text-decoration: none; }
   left: 0;
   right: 0;
   top: 50%;
-  border-top: 2px dotted rgb(110 104 85 / 0.5);
+  border-top: 2px dotted rgb(67 66 65 / 0.5);
 }
 #track > span {
   position: absolute;
@@ -174,38 +221,40 @@ a:hover { text-decoration: none; }
   background: var(--panel);
 }
 #track .desk.busy { background: var(--ink); }
-#track .you {
+#track .you {  /* you: highlighted in yellow, the way Neumont marks what matters */
   width: 44px;
-  padding: 0.2rem 0;
+  padding: 0.1rem 0;
   font-size: 0.75rem;
   font-weight: bold;
   text-align: center;
   text-transform: uppercase;
-  color: var(--panel);
-  background: var(--olive);
+  color: var(--ink);
+  background: var(--yellow);
+  border: 2px solid var(--ink);
 }
 #track .dot {
   width: var(--dot);
   height: var(--dot);
   border-radius: 50%;
-  background: var(--olive);
+  background: var(--charcoal);
 }
 #track .dot.gone { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
 #serving-line { margin: 0.25rem 0 0; font-size: 0.85rem; }  /* sits under the desk, as its caption */
 
-/* "It's your turn": the ticket panel flips to solid olive so it reads at a glance */
-#ticket-view.turn { color: var(--panel); background: var(--olive); }  /* white on olive: 5.6:1 */
-#ticket-view.turn #my-ticket { color: var(--panel); }
-#ticket-view.turn .tear { border-top-color: rgb(255 255 255 / 0.5); }
-#ticket-view.turn #done { color: var(--ink); background: var(--panel); }  /* white button on the olive panel */
-#ticket-view.turn #done:hover:not(:disabled) { background: var(--cream); }
+/* "It's your turn": the whole ticket turns Neumont yellow so it reads at a glance, even across a room */
+#ticket-view.turn { background: var(--yellow); }  /* ink on yellow: 12:1 */
+#ticket-view.turn .tear { border-top-color: rgb(31 31 31 / 0.35); }
+#ticket-view.turn #done { color: var(--yellow); background: var(--ink); border-color: var(--ink); }  /* a yellow button would vanish */
+#ticket-view.turn #done:hover:not(:disabled) { color: var(--ink); background: var(--panel); }
 #ticket-view.turn #status {
   display: inline-block;
   padding: 0.25rem 0.75rem;
   font-size: 2rem;
   font-weight: bold;
-  color: var(--ink);
-  background: var(--panel);  /* inverted strip: ink on white (8:1), the brightest thing on the olive panel */
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  background: var(--ink);  /* inverted strip: yellow on ink, the strongest thing on the ticket */
 }
 
 /* "Punch the ticket" (game.js) */
@@ -218,14 +267,12 @@ a:hover { text-decoration: none; }
   -webkit-user-select: none;
   cursor: pointer;
 }
-#game-sound { color: var(--olive); background: var(--panel); }
-#game-sound:hover:not(:disabled) { background: var(--cream); }
 
 /* ---------- Home (index.html) ---------- */
-.lede { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: bold; }
+.lede { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: bold; line-height: 1.3; }
 .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li { position: relative; min-height: 2rem; padding: 0.4rem 0 0.4rem 3rem; counter-increment: step; }
-.steps li::before {  /* a numbered olive square */
+.steps li::before {  /* a numbered yellow square */
   content: counter(step);
   position: absolute;
   left: 0;
@@ -235,8 +282,8 @@ a:hover { text-decoration: none; }
   display: grid;
   place-items: center;
   font-weight: bold;
-  color: var(--panel);
-  background: var(--olive);
+  color: var(--ink);
+  background: var(--yellow);
 }
 
 /* Home with a host link: the line open on your QR code */
@@ -263,29 +310,30 @@ a:hover { text-decoration: none; }
   #line { grid-area: line; }
 }
 
-#serving-number { margin: 0; font-size: 4.5rem; font-weight: bold; line-height: 1.1; color: var(--olive); }
+#serving-number { margin: 0; font-size: 4.5rem; font-weight: bold; line-height: 1.1; color: var(--ink); }
 #serving-name { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 #next { margin-top: 1rem; min-height: 3.5rem; font-size: 1.25rem; overflow-wrap: anywhere; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); margin: 1rem 0 0; }
-.stats div { padding: 0.5rem 0.75rem; background: var(--cream); }
+.stats div { padding: 0.5rem 0.75rem; background: var(--page); }
 .stats dt { font-size: 0.75rem; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; }
 .stats dd { margin: 0; font-size: 1.25rem; font-weight: bold; white-space: nowrap; }  /* "5m 12s" fits a phone-width tile */
 
 .line-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 1rem 0 0; }
 .line-status button { width: auto; min-height: 2.75rem; margin: 0; padding: 0.25rem 1rem; }
 #state { font-weight: bold; }
-#state::before {  /* a status dot: olive open, mauve closed, hollow ended */
+#state::before {  /* a status dot: yellow open, grey closed, hollow ended */
   content: "";
   display: inline-block;
-  width: 0.6rem;
-  height: 0.6rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  box-sizing: border-box;
   margin-right: 0.4rem;
-  border: 2px solid var(--olive);
+  border: 2px solid var(--ink);
   border-radius: 50%;
-  background: var(--olive);
+  background: var(--yellow);
 }
-#state[data-status="closed"]::before { border-color: var(--mauve); background: var(--mauve); }
+#state[data-status="closed"]::before { border-color: var(--grey); background: var(--grey); }
 #state[data-status="ended"]::before { background: var(--panel); }
 
 .qr {
@@ -307,7 +355,7 @@ a:hover { text-decoration: none; }
   gap: 0.75rem;
   padding: 0.5rem 0;
   font-size: 1.125rem;
-  border-bottom: 1px dotted var(--olive);
+  border-bottom: 1px dotted var(--charcoal);
 }
 #waiting li:last-child { border-bottom: 0; }
 .ticket-chip {
@@ -317,10 +365,10 @@ a:hover { text-decoration: none; }
   font-size: 0.9rem;
   font-weight: bold;
   text-align: center;
-  color: var(--olive);
-  border: 2px solid var(--olive);
+  color: var(--ink);
+  border: 2px solid var(--charcoal);
 }
-#waiting li:first-child .ticket-chip { color: var(--panel); background: var(--olive); }  /* up next */
+#waiting li:first-child .ticket-chip { background: var(--yellow); border-color: var(--ink); }  /* up next */
 .who { flex: 1; overflow-wrap: anywhere; }
 .waited { font-size: 0.9rem; white-space: nowrap; }
 #empty { margin: 0; }

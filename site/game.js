@@ -9,6 +9,7 @@ const game = (() => {
   const ctx = canvas.getContext("2d");
   const css = getComputedStyle(document.documentElement);
   const color = (name) => css.getPropertyValue(name).trim();  // the page's palette, from style.css
+  const FONT = color("--font");  // the page's font too, so the game matches the rest of the ticket
   const BEST_KEY = "virtual-line:game-best";
   const MUTE_KEY = "virtual-line:game-muted";
 
@@ -128,7 +129,7 @@ const game = (() => {
 
   // ---------- Drawing ----------
   function text(str, x, y, size, fill, align = "center") {
-    ctx.font = `bold ${size}px Tahoma, Verdana, "DejaVu Sans", sans-serif`;
+    ctx.font = `bold ${size}px ${FONT}`;
     ctx.textAlign = align;
     ctx.fillStyle = fill;
     ctx.fillText(str, x, y);
@@ -138,12 +139,12 @@ const game = (() => {
     const approach = approachMs();
     const left = c.hitAt - clock;                                   // ms until the ring closes
     ctx.globalAlpha = Math.min(1, (approach - left) / 200);         // fade in over 0.2 s
-    ctx.fillStyle = color("--olive");
+    ctx.fillStyle = color("--yellow");
     ctx.beginPath(); ctx.arc(c.x, c.y, RADIUS, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = color("--panel"); ctx.lineWidth = 3;          // the "punch here" mark
+    ctx.strokeStyle = color("--ink"); ctx.lineWidth = 3;            // the "punch here" mark
     ctx.beginPath(); ctx.arc(c.x, c.y, RADIUS * 0.55, 0, Math.PI * 2); ctx.stroke();
     const ring = RADIUS * (1 + 1.6 * Math.max(0, left / approach)); // closes in to the edge
-    ctx.strokeStyle = color("--slate"); ctx.lineWidth = 4;
+    ctx.strokeStyle = color("--panel"); ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(c.x, c.y, ring, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
@@ -152,35 +153,35 @@ const game = (() => {
     const age = (clock - e.at) / 600;  // 0 → 1 over 0.6 s
     ctx.globalAlpha = 1 - age;
     if (e.hole) {  // a punched hole that fades out
-      ctx.fillStyle = color("--cream");
-      ctx.strokeStyle = color("--ink");
+      ctx.fillStyle = color("--ink");      // the dark screen showing through the hole
+      ctx.strokeStyle = color("--yellow");
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(e.x, e.y, RADIUS * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
-    text(e.text, e.x, e.y - RADIUS - 6 - age * 16, 16, e.text === "Perfect" ? color("--slate") : color("--ink"));
+    text(e.text, e.x, e.y - RADIUS - 6 - age * 16, 16, e.text === "Perfect" ? color("--yellow") : color("--panel"));
     ctx.globalAlpha = 1;
   }
 
   function drawHud() {
-    text(`Score ${score}`, 10, 24, 16, color("--ink"), "left");
+    text(`Score ${score}`, 10, 24, 16, color("--panel"), "left");
     const scoreWidth = ctx.measureText(`Score ${score}`).width;
-    if (combo > 1) text(`×${combo}`, 22 + scoreWidth, 24, 16, color("--slate"), "left");
+    if (combo > 1) text(`×${combo}`, 22 + scoreWidth, 24, 16, color("--yellow"), "left");
     for (let i = 0; i < LIVES; i++) {  // lives: filled while you still have them
       ctx.beginPath(); ctx.arc(width() - 16 - i * 20, 18, 7, 0, Math.PI * 2);
-      ctx.fillStyle = i < LIVES - misses ? color("--olive") : color("--cream");
-      ctx.strokeStyle = color("--olive"); ctx.lineWidth = 2;
+      ctx.fillStyle = i < LIVES - misses ? color("--yellow") : color("--ink");
+      ctx.strokeStyle = color("--yellow"); ctx.lineWidth = 2;
       ctx.fill(); ctx.stroke();
     }
   }
 
-  function drawCard(lines) {  // the start and game-over screens
+  function drawCard(lines) {  // the start and game-over screens: a yellow title, then white text
     const mid = height() / 2 - (lines.length - 1) * 14;
-    lines.forEach(([str, size], i) => text(str, width() / 2, mid + i * 28, size, color("--ink")));
+    lines.forEach(([str, size], i) => text(str, width() / 2, mid + i * 28, size, color(i ? "--panel" : "--yellow")));
   }
 
   function draw() {
     ctx.clearRect(0, 0, width(), height());
-    ctx.fillStyle = color("--cream");
+    ctx.fillStyle = color("--ink");  // a dark screen, so yellow tickets and white rings stand out
     ctx.fillRect(0, 0, width(), height());
     effects = effects.filter((e) => clock - e.at < 600);
     if (state === "ready") {
@@ -224,6 +225,8 @@ const game = (() => {
     renderSoundButton();
   });
   window.addEventListener("resize", () => panel.hidden || resize());
+  // A canvas doesn't redraw itself when a web font arrives, so load the bold face now and redraw once it's in
+  document.fonts?.load(`bold 16px ${FONT}`).then(() => panel.hidden || draw());
   renderSoundButton();
 
   return {
